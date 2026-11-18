@@ -1,0 +1,72 @@
+{% extends "office/base.html" %}
+{% block title %}Catalog · Records office{% endblock %}
+{% block content %}
+<div class="my-6">
+  <h5 class="page-title text-[1.3125rem] font-medium mb-1">Document catalog</h5>
+  <p class="text-textmuted mb-0">These are the documents students may request. This list does not change official academic records.</p>
+</div>
+{% if request.user.is_administrator %}
+<div class="box">
+  <div class="box-header !border-b"><h4 class="box-title">Add a document type</h4></div>
+  <div class="box-body">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="type">
+      <div class="grid grid-cols-12 gap-x-4">
+        {% for field in form %}
+          <div class="md:col-span-6 col-span-12 field">
+            {% if field.field.widget.input_type == "checkbox" %}
+              <label class="form-check flex items-center gap-2" for="{{ field.id_for_label }}">{{ field }} <span>{{ field.label }}</span></label>
+            {% else %}
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
+            {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <button class="ti-btn bg-primary text-white" type="submit">Save document type</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% for document_type in document_types %}
+<div class="box">
+  <div class="box-header !border-b flex justify-between items-start">
+    <h4 class="box-title mb-0">{{ document_type.code }} — {{ document_type.name }}</h4>
+    {% if document_type.is_active %}
+      {% include "office/_status.html" with code="active" label="Active" %}
+    {% else %}
+      {% include "office/_status.html" with code="inactive" label="Inactive" %}
+    {% endif %}
+  </div>
+  <div class="box-body">
+    {% if document_type.description %}<p>{{ document_type.description }}</p>{% endif %}
+    <p><strong>Guidelines.</strong> {{ document_type.guidelines }}</p>
+    <ul class="mb-3">
+      {% for requirement in document_type.requirements.all %}
+        <li>{{ requirement.description }}{% if requirement.is_mandatory %} (required){% endif %}</li>
+      {% empty %}
+        <li>No requirements listed.</li>
+      {% endfor %}
+    </ul>
+    {% if request.user.is_administrator %}
+    <form class="flex flex-wrap gap-3 items-end" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="requirement">
+      <input type="hidden" name="document_type" value="{{ document_type.pk }}">
+      <div class="grow min-w-[220px]">
+        <label class="form-label" for="id_description_{{ document_type.pk }}">Add a requirement</label>
+        <input class="form-control" id="id_description_{{ document_type.pk }}" name="description" maxlength="255" required>
+      </div>
+      <label class="form-check flex items-center gap-2 mb-2">
+        <input class="form-check-input" type="checkbox" name="is_mandatory" id="mandatory_{{ document_type.pk }}" checked>
+        Required
+      </label>
+      <button class="ti-btn ti-btn-outline-primary" type="submit">Add</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

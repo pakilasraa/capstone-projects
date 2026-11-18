@@ -1,0 +1,47 @@
+<aside class="app-sidebar" id="sidebar">
+  <div class="main-sidebar-header">
+    <a href="{% url 'office:dashboard' %}" class="header-logo">
+      <span class="brand-full">Document Request</span>
+      <span class="brand-mark">DR</span>
+    </a>
+  </div>
+  <div class="main-sidebar" id="sidebar-scroll">
+      <nav class="main-menu-container nav nav-pills flex-column sub-open" aria-label="Office">
+      <div class="slide-left" id="slide-left" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="#7b8191" width="24" height="24" viewBox="0 0 24 24"><path d="M13.293 6.293 7.586 12l5.707 5.707 1.414-1.414L10.414 12l4.293-4.293z"></path></svg>
+      </div>
+      <ul class="main-menu">
+        <li class="slide__category"><span class="category-name">Records office</span></li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'office:dashboard' %}">
+            <i class="side-menu__icon ri-dashboard-3-line"></i>
+            <span class="side-menu__label">Dashboard</span>
+          </a>
+        </li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'requests' or request.resolver_match.url_name == 'request_detail' %}active{% endif %}" href="{% url 'office:requests' %}">
+            <i class="side-menu__icon ri-file-list-3-line"></i>
+            <span class="side-menu__label">Document requests</span>
+          </a>
+        </li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'catalog' %}active{% endif %}" href="{% url 'office:catalog' %}">
+            <i class="side-menu__icon ri-book-2-line"></i>
+            <span class="side-menu__label">Document catalog</span>
+          </a>
+        </li>
+        {% if request.user.is_administrator %}
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'people' %}active{% endif %}" href="{% url 'office:people' %}">
+            <i class="side-menu__icon ri-team-line"></i>
+            <span class="side-menu__label">People</span>
+          </a>
+        </li>
+        {% endif %}
+      </ul>
+      <div class="slide-right" id="slide-right" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="#7b8191" width="24" height="24" viewBox="0 0 24 24"><path d="M10.707 17.707 16.414 12l-5.707-5.707-1.414 1.414L13.586 12l-4.293 4.293z"></path></svg>
+      </div>
+    </nav>
+  </div>
+</aside>

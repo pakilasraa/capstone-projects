@@ -1,0 +1,87 @@
+{% extends "office/base.html" %}
+{% block title %}People · Records office{% endblock %}
+{% block content %}
+<div class="my-6">
+  <h5 class="page-title text-[1.3125rem] font-medium mb-1">People</h5>
+  <p class="text-textmuted mb-0">Students register themselves in the mobile app. An administrator can update or delete an account here. An account that already appears on a request can be turned off, not deleted.</p>
+</div>
+<div class="grid grid-cols-12 gap-x-6">
+  <div class="xl:col-span-4 col-span-12">
+    <div class="box">
+      <div class="box-body">
+        {% if edit_form %}
+          <h4 class="box-title mb-1">Edit {{ edit_user.username }}</h4>
+          <p class="text-textmuted text-[13px]">The username stays the same. Leave the password blank to keep the current one.</p>
+          <form method="post" autocomplete="off">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="user_id" value="{{ edit_user.pk }}">
+            {% for field in edit_form %}
+              <div class="field">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {% if field.field.widget.input_type == "checkbox" %}
+                  <div class="form-check">{{ field }}</div>
+                {% else %}
+                  {{ field }}
+                {% endif %}
+                {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            <div class="flex gap-2">
+              <button class="ti-btn bg-primary text-white" type="submit">Save changes</button>
+              <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}">Cancel</a>
+            </div>
+          </form>
+        {% else %}
+          <h4 class="box-title mb-3">Create a staff account</h4>
+          <form method="post" autocomplete="off">
+            {% csrf_token %}
+            {% for field in form %}
+              <div class="field">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            <button class="ti-btn bg-primary text-white" type="submit">Create account</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="xl:col-span-8 col-span-12">
+    <div class="box">
+      <div class="box-body !p-0">
+        <div class="table-responsive">
+          <table class="ti-custom-table ti-custom-table-head w-full">
+            <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th>Actions</th></tr></thead>
+            <tbody>
+              {% for person in users %}
+              <tr>
+                <td>{{ person.username }}</td>
+                <td>{{ person.get_full_name }}</td>
+                <td>{{ person.get_role_display }}</td>
+                <td>{% if person.is_active %}Yes{% else %}No{% endif %}</td>
+                <td>
+                  <div class="row-actions">
+                    <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}?edit={{ person.pk }}">Edit</a>
+                    {% if person.pk != request.user.pk %}
+                    <form method="post" action="{% url 'office:people' %}" onsubmit="return confirm('Delete {{ person.username|escapejs }}? This cannot be undone.');">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="delete">
+                      <input type="hidden" name="user_id" value="{{ person.pk }}">
+                      <button class="ti-btn ti-btn-outline-danger" type="submit">Delete</button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
