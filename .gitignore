@@ -1,3 +1,6 @@
+# Do not publish the purchased Valex template source
+valex-template/
+
 # Secrets and local config
 .env
 .env.*
@@ -17,20 +20,21 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 db.sqlite3
-backend/media/
-backend/staticfiles/
+**/backend/media/
+**/backend/staticfiles/
 *.log
 
 # Flutter
-flutter_app/.dart_tool/
-flutter_app/.flutter-plugins
-flutter_app/.flutter-plugins-dependencies
-flutter_app/.packages
-flutter_app/build/
-flutter_app/.pub-cache/
-flutter_app/.pub/
-flutter_app/coverage/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/build/
+**/.pub-cache/
+**/.pub/
+**/coverage/
 *.iml
+*.apk
 
 # IDE / OS
 .idea/
