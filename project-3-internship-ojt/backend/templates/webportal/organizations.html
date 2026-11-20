@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Organizations · OJT Monitoring{% endblock %}
+{% block content %}
+<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+  <div>
+    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Partner organizations</h5>
+    <p class="text-textmuted mb-0 text-[0.8rem]">Company profiles, sites, and contact details.</p>
+  </div>
+</div>
+
+<div class="grid grid-cols-12 gap-x-6">
+  {% for org in organizations %}
+  <div class="xl:col-span-6 col-span-12">
+    <div class="box">
+      <div class="box-body">
+        <h4 class="box-title mb-1">{{ org.name }}</h4>
+        <p class="text-textmuted mb-2">{{ org.address|default:"No address on file" }}</p>
+        <p class="mb-3">{{ org.contact_person }} · {{ org.contact_email }} · {{ org.contact_phone }}</p>
+        <div class="flex flex-wrap gap-2">
+          {% for site in org.sites.all %}
+            <span class="status status-active">{{ site.name }}{% if site.city %} · {{ site.city }}{% endif %}</span>
+          {% empty %}
+            <span class="text-textmuted text-[0.8rem]">No sites listed</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-span-12">
+    <div class="box"><div class="box-body text-textmuted">No organizations registered.</div></div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Placements · OJT Monitoring{% endblock %}
+{% block content %}
+<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+  <div>
+    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Internship placements</h5>
+    <p class="text-textmuted mb-0 text-[0.8rem]">Assigned interns, partner organizations, and supervisors.</p>
+  </div>
+</div>
+
+<div class="box">
+  <div class="box-body !p-0">
+    <div class="table-responsive">
+      <table class="ti-custom-table ti-custom-table-head w-full">
+        <thead>
+          <tr>
+            <th>Intern</th>
+            <th>Organization</th>
+            <th>Supervisor</th>
+            <th>Required hrs</th>
+            <th>Validated</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in placements %}
+          <tr>
+            <td><a href="{% url 'placement_detail' p.id %}">{{ p.intern.get_full_name|default:p.intern.username }}</a></td>
+            <td>{{ p.organization.name }}</td>
+            <td>{{ p.supervisor.get_full_name|default:p.supervisor.username }}</td>
+            <td>{{ p.required_hours }}</td>
+            <td>{{ p.validated_hours }}</td>
+            <td>{% include "partials/_status.html" with code=p.status label=p.status %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-textmuted">No placements found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

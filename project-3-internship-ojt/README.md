@@ -1,17 +1,93 @@
 # Project 3 — Student Internship and On-the-Job Training Monitoring System
 
-This folder is reserved for Project 3. It stays separate from Project 5.
+Full-stack capstone: **Django + DRF + PostgreSQL-ready backend**, **Django web portal**, and **Flutter Android app**.
 
-Students report internship attendance and accomplishments in Flutter. Company supervisors validate progress. Internship coordinators monitor placements and reports in Django.
+## What's included
 
-## Planned layout
+- Role-based users: Administrator, Coordinator, Intern, Company Supervisor
+- Partner organizations, sites, placements, and supervisor assignment
+- Intern attendance with GPS capture, hour calculation, and supervisor validation
+- Daily accomplishments with file attachments and review workflow
+- Validated hours / remaining hours progress
+- Supervisor evaluations
+- Coordinator web dashboard and reports
+- JWT-secured REST APIs + OpenAPI/Swagger at `/api/docs/`
+- Seeded demo data and automated API tests
 
-```text
-project-3-internship-ojt/
-  backend/       Django, Django REST Framework, PostgreSQL
-  flutter_app/   Flutter Android app for interns and supervisors
+## Quick start (backend)
+
+```powershell
+cd c:\Users\USER\Documents\mobiledev
+.\.venv\Scripts\Activate.ps1
+cd backend
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver 0.0.0.0:8000
 ```
 
-Project 3 will have its own Django project, database, and Flutter app. It will not share a login system or database with Project 5.
+Open:
 
-Do not start building Project 3 here until Project 5 work is ready for that handoff.
+- Web portal: http://127.0.0.1:8000/
+- Django admin: http://127.0.0.1:8000/admin/
+- API docs: http://127.0.0.1:8000/api/docs/
+
+### Demo accounts
+
+| Role | Username | Password |
+|------|----------|----------|
+| Admin | admin | Admin@12345 |
+| Coordinator | coordinator | Coord@12345 |
+| Supervisor | supervisor | Super@12345 |
+| Intern | intern | Intern@12345 |
+
+## PostgreSQL (optional)
+
+Docker Desktop must be running:
+
+```powershell
+docker compose up -d
+```
+
+Then in `backend/.env`:
+
+```
+USE_POSTGRES=True
+POSTGRES_DB=ojt_monitor
+POSTGRES_USER=ojt_user
+POSTGRES_PASSWORD=ojt_pass
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5432
+```
+
+Re-run migrate/seed. Default development DB is SQLite when `USE_POSTGRES` is false.
+
+## Flutter mobile
+
+See [`mobile/README.md`](mobile/README.md).
+
+```powershell
+cd mobile
+flutter create --project-name ojt_monitor .
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+```
+
+## Tests
+
+```powershell
+cd backend
+python manage.py test internships.tests
+```
+
+## Documentation
+
+- [`docs/ERD.md`](docs/ERD.md) — data model
+- [`docs/API.md`](docs/API.md) — endpoint summary
+- Live OpenAPI: `/api/docs/`
+
+## Mandatory end-to-end demo path
+
+1. Intern signs in on Flutter → Time in (GPS) → Time out → Submit accomplishment
+2. Record persists via DRF into the database
+3. Supervisor/coordinator reviews attendance/accomplishment in Flutter or Django web portal
+4. Intern Progress tab shows updated validated hours

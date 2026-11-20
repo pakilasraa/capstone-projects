@@ -1,0 +1,65 @@
+<aside class="app-sidebar" id="sidebar">
+  <div class="main-sidebar-header">
+    <a href="{% url 'dashboard' %}" class="header-logo">
+      <span class="brand-full">OJT Monitor</span>
+      <span class="brand-mark">OJT</span>
+    </a>
+  </div>
+  <div class="main-sidebar" id="sidebar-scroll">
+    <nav class="main-menu-container nav nav-pills flex-column sub-open" aria-label="OJT portal">
+      <div class="slide-left" id="slide-left" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="#7b8191" width="24" height="24" viewBox="0 0 24 24"><path d="M13.293 6.293 7.586 12l5.707 5.707 1.414-1.414L10.414 12l4.293-4.293z"></path></svg>
+      </div>
+      <ul class="main-menu">
+        <li class="slide__category"><span class="category-name">Internship portal</span></li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
+            <i class="side-menu__icon ri-dashboard-3-line"></i>
+            <span class="side-menu__label">Dashboard</span>
+          </a>
+        </li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'placements' or request.resolver_match.url_name == 'placement_detail' %}active{% endif %}" href="{% url 'placements' %}">
+            <i class="side-menu__icon ri-briefcase-4-line"></i>
+            <span class="side-menu__label">Placements</span>
+          </a>
+        </li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'attendance_queue' or request.resolver_match.url_name == 'review_attendance' %}active{% endif %}" href="{% url 'attendance_queue' %}">
+            <i class="side-menu__icon ri-time-line"></i>
+            <span class="side-menu__label">Attendance</span>
+          </a>
+        </li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'accomplishments_queue' or request.resolver_match.url_name == 'review_accomplishment' %}active{% endif %}" href="{% url 'accomplishments_queue' %}">
+            <i class="side-menu__icon ri-file-list-3-line"></i>
+            <span class="side-menu__label">Accomplishments</span>
+          </a>
+        </li>
+        {% if user.is_coordinator %}
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'organizations' %}active{% endif %}" href="{% url 'organizations' %}">
+            <i class="side-menu__icon ri-building-2-line"></i>
+            <span class="side-menu__label">Organizations</span>
+          </a>
+        </li>
+        <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'reports' %}active{% endif %}" href="{% url 'reports' %}">
+            <i class="side-menu__icon ri-bar-chart-2-line"></i>
+            <span class="side-menu__label">Reports</span>
+          </a>
+        </li>
+        {% endif %}
+        <li class="slide">
+          <a class="side-menu__item" href="/api/docs/" target="_blank" rel="noopener">
+            <i class="side-menu__icon ri-code-s-slash-line"></i>
+            <span class="side-menu__label">API Docs</span>
+          </a>
+        </li>
+      </ul>
+      <div class="slide-right" id="slide-right" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="#7b8191" width="24" height="24" viewBox="0 0 24 24"><path d="M10.707 17.707 16.414 12l-5.707-5.707-1.414 1.414L13.586 12l-4.293 4.293z"></path></svg>
+      </div>
+    </nav>
+  </div>
+</aside>

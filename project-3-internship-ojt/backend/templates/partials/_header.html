@@ -1,0 +1,42 @@
+<header class="app-header">
+  <nav class="main-header" aria-label="Global">
+    <div class="main-header-container !px-[0.85rem]">
+      <div class="header-content-left">
+        <div class="header-element">
+          <div class="horizontal-logo">
+            <a href="{% url 'dashboard' %}" class="header-logo">
+              <span class="brand-mark">OJT</span>
+            </a>
+          </div>
+        </div>
+        <div class="header-element !items-center">
+          <a aria-label="Hide Sidebar" class="sidemenu-toggle animated-arrow header-link hor-toggle horizontal-navtoggle inline-flex items-center" href="javascript:void(0);">
+            <i class="header-icon fe fe-align-left"></i>
+          </a>
+        </div>
+      </div>
+      <div class="header-content-right">
+        <div class="header-element">
+          <form class="ojt-logout-form" method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="ti-btn bg-primary text-white ojt-logout" type="submit">Log out</button>
+          </form>
+        </div>
+        <div class="header-element hs-dropdown ti-dropdown" data-hs-dropdown-placement="bottom-right">
+          <button type="button" class="header-link hs-dropdown-toggle ti-dropdown-toggle !border-0 !bg-transparent ojt-user" aria-label="Account menu">
+            {{ user.get_full_name|default:user.username }}
+            <small>{{ user.role }}</small>
+          </button>
+          <div class="hs-dropdown-menu ti-dropdown-menu hidden !w-[16rem] !p-3">
+            <p class="mb-2 font-semibold text-defaulttextcolor">{{ user.get_full_name|default:user.username }}</p>
+            <p class="mb-3 text-[0.75rem] text-textmuted" style="text-transform:capitalize">{{ user.role }}</p>
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button class="ti-btn bg-primary text-white w-full !mb-0" type="submit">Log out</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Reports · OJT Monitoring{% endblock %}
+{% block content %}
+<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+  <div>
+    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Attendance &amp; progress reports</h5>
+    <p class="text-textmuted mb-0 text-[0.8rem]">Generated {{ generated_at }}</p>
+  </div>
+</div>
+
+<div class="box">
+  <div class="box-body !p-0">
+    <div class="table-responsive">
+      <table class="ti-custom-table ti-custom-table-head w-full">
+        <thead>
+          <tr>
+            <th>Intern</th>
+            <th>Organization</th>
+            <th>Validated</th>
+            <th>Remaining</th>
+            <th>Progress</th>
+            <th>Pending attendance</th>
+            <th>Evaluation</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.placement.intern.get_full_name|default:row.placement.intern.username }}</td>
+            <td>{{ row.placement.organization.name }}</td>
+            <td>{{ row.validated }}</td>
+            <td>{{ row.remaining }}</td>
+            <td>{{ row.progress|floatformat:1 }}%</td>
+            <td>{{ row.missing_attendance }}</td>
+            <td>{% if row.has_eval %}Yes{% else %}No{% endif %}</td>
+            <td>{% include "partials/_status.html" with code=row.placement.status label=row.placement.status %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="text-textmuted">No data.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

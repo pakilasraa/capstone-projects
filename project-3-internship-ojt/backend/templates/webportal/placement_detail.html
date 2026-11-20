@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Placement detail · OJT Monitoring{% endblock %}
+{% block content %}
+<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+  <div>
+    <h5 class="page-title text-[1.3125rem] font-medium mb-0">{{ placement.intern.get_full_name|default:placement.intern.username }}</h5>
+    <p class="text-textmuted mb-0 text-[0.8rem]">{{ placement.organization.name }} · {{ placement.position_title|default:"Intern" }}</p>
+  </div>
+  {% include "partials/_status.html" with code=placement.status label=placement.status %}
+</div>
+
+<div class="grid grid-cols-12 gap-x-6">
+  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
+    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Required</p><p class="stat-value">{{ placement.required_hours }}</p></div></div>
+  </div>
+  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
+    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Validated</p><p class="stat-value">{{ placement.validated_hours }}</p></div></div>
+  </div>
+  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
+    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Remaining</p><p class="stat-value">{{ placement.remaining_hours }}</p></div></div>
+  </div>
+  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
+    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Progress</p><p class="stat-value">{{ placement.progress_percent|floatformat:1 }}%</p></div></div>
+  </div>
+</div>
+
+<div class="grid grid-cols-12 gap-x-6">
+  <div class="xl:col-span-6 col-span-12">
+    <div class="box">
+      <div class="box-header !border-b"><h4 class="box-title">Recent attendance</h4></div>
+      <div class="box-body">
+        <ul class="list-plain">
+          {% for r in attendance %}
+          <li>
+            <span>{{ r.date }} · {{ r.hours }} hrs</span>
+            {% include "partials/_status.html" with code=r.status label=r.status %}
+          </li>
+          {% empty %}
+          <li class="text-textmuted">No attendance yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="xl:col-span-6 col-span-12">
+    <div class="box">
+      <div class="box-header !border-b"><h4 class="box-title">Accomplishments</h4></div>
+      <div class="box-body">
+        <ul class="list-plain">
+          {% for a in accomplishments %}
+          <li>
+            <span>{{ a.date }} · {{ a.title }}</span>
+            {% include "partials/_status.html" with code=a.status label=a.status %}
+          </li>
+          {% empty %}
+          <li class="text-textmuted">No accomplishments yet.</li>
+          {% endfor %}
+        </ul>
+        {% if evaluation %}
+        <hr class="my-3">
+        <h4 class="box-title !text-[0.95rem]">Supervisor evaluation</h4>
+        <p class="mb-1">Overall: <strong>{{ evaluation.overall_rating }}</strong> / 5</p>
+        <p class="mb-0 text-textmuted">{{ evaluation.comments }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

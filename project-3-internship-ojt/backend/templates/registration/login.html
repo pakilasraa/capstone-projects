@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Sign in · OJT Monitoring{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="grid grid-cols-12 authentication authentication-basic items-center min-h-screen">
+    <div class="xxl:col-span-4 xl:col-span-4 lg:col-span-3 md:col-span-2 sm:col-span-1"></div>
+    <div class="xxl:col-span-4 xl:col-span-4 lg:col-span-6 md:col-span-8 sm:col-span-10 col-span-12">
+      <div class="my-6 flex justify-center items-center gap-3">
+        <span class="brand-mark">OJT</span>
+        <strong class="text-[1.05rem]">OJT Monitor</strong>
+      </div>
+      <div class="box">
+        <div class="box-body !p-[2rem] sm:!p-[3rem]">
+          <p class="h5 font-semibold mb-2 text-center">Sign in</p>
+          <p class="mb-4 text-textmuted text-center">Coordinator and staff web portal. Interns and supervisors use the mobile app.</p>
+          <form method="post">
+            {% csrf_token %}
+            {% if form.errors %}
+              <div class="alert alert-danger">Invalid username or password.</div>
+            {% endif %}
+            <div class="field">
+              <label class="form-label" for="id_username">Username</label>
+              <input id="id_username" type="text" name="username" class="form-control" required autofocus>
+            </div>
+            <div class="field">
+              <label class="form-label" for="id_password">Password</label>
+              <input id="id_password" type="password" name="password" class="form-control" required>
+            </div>
+            <button class="ti-btn ti-btn-lg bg-primary text-white w-full !font-medium" type="submit">Sign in</button>
+          </form>
+          <p class="form-text mt-3 mb-0 text-center">Demo: coordinator / Coord@12345</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

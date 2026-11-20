@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-nav-layout="vertical" data-vertical-style="overlay" class="light" data-header-styles="light" data-menu-styles="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}OJT Monitoring{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'valex/css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'valex/libs/simplebar/simplebar.min.css' %}">
+  <link rel="stylesheet" href="{% static 'ojt/valex-theme.css' %}">
+  <script src="{% static 'valex/js/main.js' %}"></script>
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <div class="page">
+    {% include "partials/_header.html" %}
+    {% include "partials/_sidebar.html" %}
+    <div class="content">
+      <div class="main-content">
+  {% else %}
+  <main>
+  {% endif %}
+        {% include "partials/_messages.html" %}
+        {% block content %}{% endblock %}
+  {% if user.is_authenticated %}
+      </div>
+      {% include "partials/_footer.html" %}
+    </div>
+  </div>
+  <script src="{% static 'valex/libs/@popperjs/core/umd/popper.min.js' %}"></script>
+  <script src="{% static 'valex/libs/simplebar/simplebar.min.js' %}"></script>
+  <script src="{% static 'valex/libs/preline/preline.js' %}"></script>
+  <script src="{% static 'valex/js/defaultmenu.js' %}"></script>
+  <script src="{% static 'valex/js/sticky.js' %}"></script>
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var toggle = document.querySelector(".sidemenu-toggle");
+      if (window.innerWidth < 992 || !toggle) return;
+      if (sessionStorage.getItem("ojtSidebar") === "collapsed") {
+        html.setAttribute("data-toggled", "icon-overlay-close");
+      } else {
+        html.removeAttribute("data-toggled");
+      }
+      toggle.addEventListener("click", function () {
+        setTimeout(function () {
+          sessionStorage.setItem(
+            "ojtSidebar",
+            html.getAttribute("data-toggled") === "icon-overlay-close" ? "collapsed" : "open"
+          );
+        }, 0);
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+  {% else %}
+  </main>
+  {% endif %}
+</body>
+</html>
