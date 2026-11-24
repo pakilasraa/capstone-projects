@@ -1,30 +1,57 @@
 {% extends "base.html" %}
-{% block title %}Review attendance · OJT Monitoring{% endblock %}
+{% block title %}Review attendance · OJT Monitor{% endblock %}
 {% block content %}
-<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+<div class="page-header-breadcrumb">
   <div>
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Review attendance</h5>
-    <p class="text-textmuted mb-0 text-[0.8rem]">Approve or reject this attendance record.</p>
+    <h5 class="page-title mb-0">Review attendance</h5>
+    <p class="page-lede mb-0">Approve or reject this attendance record.</p>
+  </div>
+  {% include "partials/_status.html" with code=record.status label=record.status %}
+</div>
+
+<div class="soft-banner">
+  <span class="soft-banner-icon" aria-hidden="true"><i class="ri-checkbox-circle-line"></i></span>
+  <div>
+    <p class="soft-banner-title">{{ record.placement.intern.get_full_name|default:record.placement.intern.username }}</p>
+    <p class="soft-banner-sub">{{ record.placement.organization.name }} · {{ record.date }}</p>
   </div>
 </div>
 
-<div class="grid grid-cols-12">
+<div class="grid grid-cols-12 gap-x-6">
   <div class="xl:col-span-7 col-span-12">
     <div class="box">
+      <div class="box-header">
+        <h4 class="box-title">Record details</h4>
+      </div>
       <div class="box-body">
-        <p class="mb-1"><strong>{{ record.placement.intern.get_full_name|default:record.placement.intern.username }}</strong></p>
-        <p class="text-textmuted mb-3">{{ record.date }} · In {{ record.time_in }} · Out {{ record.time_out|default:"—" }} · {{ record.hours }} hrs</p>
-        <p class="mb-4">{{ record.notes|default:"No notes" }}</p>
+        <div class="meta-row">
+          <span class="meta-chip"><i class="ri-login-circle-line"></i> Time in {{ record.time_in }}</span>
+          <span class="meta-chip"><i class="ri-logout-circle-line"></i> Time out {{ record.time_out|default:"—" }}</span>
+          {% if record.hours == 0 or record.hours == None %}
+          <span class="meta-chip meta-chip--warn"><i class="ri-timer-line"></i> {{ record.hours|default:"0" }} hrs</span>
+          {% else %}
+          <span class="meta-chip"><i class="ri-timer-line"></i> {{ record.hours }} hrs</span>
+          {% endif %}
+          {% if record.latitude and record.longitude %}
+          <a class="meta-chip" href="https://www.openstreetmap.org/?mlat={{ record.latitude }}&amp;mlon={{ record.longitude }}#map=17/{{ record.latitude }}/{{ record.longitude }}" target="_blank" rel="noopener">
+            <i class="ri-map-pin-line"></i> {{ record.latitude }}, {{ record.longitude }}
+          </a>
+          {% else %}
+          <span class="meta-chip meta-chip--muted"><i class="ri-map-pin-line"></i> No GPS captured</span>
+          {% endif %}
+        </div>
+        <p class="form-label">Intern notes</p>
+        <p class="review-notes">{{ record.notes|default:"No notes provided." }}</p>
         <form method="post">
           {% csrf_token %}
           <div class="field">
-            <label class="form-label" for="review_notes">Review notes</label>
-            <textarea id="review_notes" name="review_notes" class="form-control" rows="3"></textarea>
+            <label class="form-label" for="review_notes">Reviewer notes</label>
+            <textarea id="review_notes" name="review_notes" class="form-control" rows="3" placeholder="Optional notes for the intern"></textarea>
           </div>
           <div class="row-actions">
-            <button class="ti-btn bg-primary text-white" name="status" value="approved" type="submit">Approve</button>
+            <button class="ti-btn bg-primary" name="status" value="approved" type="submit">Approve</button>
             <button class="ti-btn ti-btn-outline-danger" name="status" value="rejected" type="submit">Reject</button>
-            <a class="ti-btn ti-btn-outline-primary" href="{% url 'attendance_queue' %}">Cancel</a>
+            <a class="ti-btn ti-btn-ghost" href="{% url 'attendance_queue' %}">Cancel</a>
           </div>
         </form>
       </div>

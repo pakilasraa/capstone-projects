@@ -50,7 +50,8 @@ class _AccomplishmentsScreenState extends State<AccomplishmentsScreen> {
       final state = context.read<AppState>();
       final user = state.user!;
       placements = await state.ojt.placements();
-      items = await state.ojt.accomplishments(status: user.isSupervisor ? 'pending' : null);
+      items = await state.ojt
+          .accomplishments(status: user.isSupervisor ? 'pending' : null);
       if (placements.isNotEmpty) {
         placementId ??= (placements.first as Map)['id'] as int;
       }
@@ -74,9 +75,12 @@ class _AccomplishmentsScreenState extends State<AccomplishmentsScreen> {
   }
 
   Future<void> _submit() async {
-    if (placementId == null || _title.text.trim().isEmpty || _narrative.text.trim().isEmpty) {
+    if (placementId == null ||
+        _title.text.trim().isEmpty ||
+        _narrative.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Title, narrative, and placement are required.')),
+        const SnackBar(
+            content: Text('Title, narrative, and placement are required.')),
       );
       return;
     }
@@ -96,7 +100,8 @@ class _AccomplishmentsScreenState extends State<AccomplishmentsScreen> {
       await _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
       if (mounted) setState(() => acting = false);
@@ -110,7 +115,8 @@ class _AccomplishmentsScreenState extends State<AccomplishmentsScreen> {
       await _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
       if (mounted) setState(() => acting = false);
@@ -134,62 +140,91 @@ class _AccomplishmentsScreenState extends State<AccomplishmentsScreen> {
                 ? 'Review pending activity reports and attachments.'
                 : 'Submit narratives and supporting files for supervisor validation.',
           ),
+          SoftBanner(
+            icon: Icons.assignment_rounded,
+            title: user.isSupervisor ? 'Review queue' : 'Submit today’s work',
+            subtitle: user.isSupervisor
+                ? '${items.length} waiting for validation'
+                : 'Add a clear title, narrative, and optional attachment.',
+          ),
           if (user.isIntern) ...[
             ValexCard(
               title: 'New accomplishment',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<int>(
-                    value: placementId,
-                    items: placements
-                        .map(
-                          (p) => DropdownMenuItem(
-                            value: (p as Map)['id'] as int,
-                            child: Text('${p['organization_name']}'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() => placementId = v),
-                    decoration: const InputDecoration(labelText: 'Placement'),
+                  LabeledField(
+                    label: 'Placement',
+                    child: DropdownButtonFormField<int>(
+                      // Long organization names must ellipsize, not overflow.
+                      isExpanded: true,
+                      initialValue: placementId,
+                      items: placements
+                          .map(
+                            (p) => DropdownMenuItem(
+                              value: (p as Map)['id'] as int,
+                              child: Text('${p['organization_name']}'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => placementId = v),
+                      decoration: const InputDecoration(
+                        hintText: 'Select placement',
+                        prefixIcon: Icon(Icons.work_outline_rounded),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _title,
-                    decoration: const InputDecoration(labelText: 'Title'),
+                  const SizedBox(height: 14),
+                  LabeledField(
+                    label: 'Title',
+                    child: TextField(
+                      controller: _title,
+                      decoration: const InputDecoration(
+                        hintText: 'What did you work on?',
+                        prefixIcon: Icon(Icons.title_rounded),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _narrative,
-                    maxLines: 4,
-                    decoration: const InputDecoration(labelText: 'Narrative'),
+                  const SizedBox(height: 14),
+                  LabeledField(
+                    label: 'Narrative',
+                    child: TextField(
+                      controller: _narrative,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        hintText: 'Describe today’s activities',
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _pickFile,
-                    icon: const Icon(Icons.attach_file_rounded),
+                    icon: Icon(
+                      fileName == null
+                          ? Icons.attach_file_rounded
+                          : Icons.check_circle_outline,
+                      color: fileName == null ? null : AppColors.success,
+                    ),
                     label: Text(fileName ?? 'Attach supporting file'),
                   ),
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: acting ? null : _submit,
-                    child: const Text('Submit report'),
+                    child: Text(acting ? 'Submitting…' : 'Submit report'),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
           ],
-          Text(
-            user.isSupervisor ? 'Pending accomplishments' : 'My accomplishments',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.ink,
-                ),
-          ),
-          const SizedBox(height: 10),
+          SectionLabel(user.isSupervisor
+              ? 'Pending accomplishments'
+              : 'My accomplishments'),
           if (items.isEmpty)
-            const EmptyNote(message: 'No accomplishments yet.'),
+            const EmptyNote(
+              message: 'No accomplishments yet.',
+              icon: Icons.description_outlined,
+            ),
           ...items.map((raw) {
             final item = raw as Map<String, dynamic>;
             final status = '${item['status']}';
@@ -200,40 +235,44 @@ class _AccomplishmentsScreenState extends State<AccomplishmentsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
                             '${item['title']}',
                             style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.ink,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                              fontSize: 15,
                             ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         StatusBadge(status: status),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${item['date']}',
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12),
-                    ),
                     const SizedBox(height: 8),
+                    MetaChip(
+                        icon: Icons.calendar_today_outlined,
+                        label: '${item['date']}'),
+                    const SizedBox(height: 10),
                     Text(
                       '${item['narrative']}',
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
+                      style: const TextStyle(
+                          fontSize: 13, height: 1.4, color: AppColors.text),
                     ),
                     if (user.isSupervisor && status == 'pending') ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       Row(
                         children: [
                           Expanded(
                             child: FilledButton(
                               onPressed: acting
                                   ? null
-                                  : () => _review(item['id'] as int, 'approved'),
+                                  : () =>
+                                      _review(item['id'] as int, 'approved'),
                               child: const Text('Approve'),
                             ),
                           ),
@@ -242,11 +281,9 @@ class _AccomplishmentsScreenState extends State<AccomplishmentsScreen> {
                             child: OutlinedButton(
                               onPressed: acting
                                   ? null
-                                  : () => _review(item['id'] as int, 'rejected'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.error,
-                                side: const BorderSide(color: AppColors.error),
-                              ),
+                                  : () =>
+                                      _review(item['id'] as int, 'rejected'),
+                              style: AppButtons.dangerOutline,
                               child: const Text('Reject'),
                             ),
                           ),

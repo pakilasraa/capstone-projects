@@ -1,43 +1,268 @@
 {% extends "base.html" %}
-{% block title %}Placements · OJT Monitoring{% endblock %}
+{% block title %}Placements · OJT Monitor{% endblock %}
 {% block content %}
-<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+<div class="page-header-breadcrumb">
   <div>
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Internship placements</h5>
-    <p class="text-textmuted mb-0 text-[0.8rem]">Assigned interns, partner organizations, and supervisors.</p>
+    <h5 class="page-title mb-0">Internship placements</h5>
+    <p class="page-lede mb-0">Assigned interns, partner organizations, and supervisors.</p>
+  </div>
+  {% if request.user.is_coordinator %}
+  <div class="page-actions">
+    <button class="ti-btn bg-primary !mb-0" type="button" data-open-modal="placement-modal">+ Add placement</button>
+  </div>
+  {% endif %}
+</div>
+
+<div class="soft-banner">
+  <span class="soft-banner-icon" aria-hidden="true"><i class="ri-briefcase-line"></i></span>
+  <div>
+    <p class="soft-banner-title">{% if placements %}{{ placements|length }} placement{{ placements|length|pluralize }}{% else %}No placements yet{% endif %}</p>
+    <p class="soft-banner-sub">Validated hours roll up from approved attendance only.</p>
   </div>
 </div>
 
-<div class="box">
+<div class="box list-card">
+  <div class="box-header">
+    <h4 class="box-title">Placement list</h4>
+    <div class="toolbar">
+      <input type="search" id="placement-search" class="form-control toolbar-search" placeholder="Search intern or organization…" aria-label="Search placements">
+      <select id="placement-status" class="form-select toolbar-filter" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="terminated">Terminated</option>
+      </select>
+    </div>
+  </div>
   <div class="box-body !p-0">
     <div class="table-responsive">
-      <table class="ti-custom-table ti-custom-table-head w-full">
+      <table class="ti-custom-table ti-custom-table-head data-table w-full" id="placement-table">
         <thead>
           <tr>
             <th>Intern</th>
             <th>Organization</th>
             <th>Supervisor</th>
-            <th>Required hrs</th>
-            <th>Validated</th>
+            <th>Hours</th>
+            <th>Progress</th>
             <th>Status</th>
+            <th class="col-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for p in placements %}
-          <tr>
-            <td><a href="{% url 'placement_detail' p.id %}">{{ p.intern.get_full_name|default:p.intern.username }}</a></td>
+          <tr data-search="{{ p.intern.get_full_name|default:p.intern.username }} {{ p.organization.name }}" data-status="{{ p.status }}">
+            <td><strong>{{ p.intern.get_full_name|default:p.intern.username }}</strong></td>
             <td>{{ p.organization.name }}</td>
             <td>{{ p.supervisor.get_full_name|default:p.supervisor.username }}</td>
-            <td>{{ p.required_hours }}</td>
-            <td>{{ p.validated_hours }}</td>
+            <td class="num">{{ p.validated_hours }} / {{ p.required_hours }}</td>
+            <td>
+              <div class="progress-inline" aria-label="{{ p.progress_percent|floatformat:1 }} percent complete">
+                <div class="progress-track"><div class="progress-fill" style="width: {{ p.progress_percent }}%"></div></div>
+                <span>{{ p.progress_percent|floatformat:1 }}%</span>
+              </div>
+            </td>
             <td>{% include "partials/_status.html" with code=p.status label=p.status %}</td>
+            <td class="col-actions">
+              <div class="row-actions">
+                {% if request.user.is_coordinator %}
+                <button
+                  class="ti-btn ti-btn-ghost queue-action-btn !mb-0"
+                  type="button"
+                  data-open-modal="placement-edit"
+                  data-bind-form
+                  data-set-placement_id="{{ p.id }}"
+                  data-set-intern="{{ p.intern_id }}"
+                  data-set-organization="{{ p.organization_id }}"
+                  data-set-supervisor="{{ p.supervisor_id }}"
+                  data-set-required_hours="{{ p.required_hours }}"
+                  data-set-start_date="{{ p.start_date|date:'Y-m-d' }}"
+                  data-set-position_title="{{ p.position_title }}"
+                  data-set-status="{{ p.status }}"
+                >Edit</button>
+                {% endif %}
+                <a class="ti-btn ti-btn-ghost queue-action-btn !mb-0" href="{% url 'placement_detail' p.id %}">View</a>
+              </div>
+            </td>
           </tr>
           {% empty %}
-          <tr><td colspan="6" class="text-textmuted">No placements found.</td></tr>
+          <tr>
+            <td colspan="7" class="empty-cell">
+              <div class="empty-state">
+                <i class="ri-user-add-line" aria-hidden="true"></i>
+                No placements found.
+              </div>
+            </td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
+{% if request.user.is_coordinator %}
+<div class="ojt-modal" id="placement-modal" hidden>
+  <div class="ojt-modal__backdrop" data-close-modal></div>
+  <div class="ojt-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="placement-modal-title">
+    <div class="ojt-modal__head">
+      <div>
+        <h2 id="placement-modal-title">Create placement</h2>
+        <p>Assign an intern, host organization, and supervisor.</p>
+      </div>
+      <button class="ojt-modal__close" type="button" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="ojt-modal__body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="field">
+          <label class="form-label" for="intern">Intern <span class="req">*</span></label>
+          <select class="form-select" id="intern" name="intern" required>
+            <option value="">Select intern</option>
+            {% for intern in interns %}
+            <option value="{{ intern.id }}">{{ intern.get_full_name|default:intern.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="form-label" for="organization">Organization <span class="req">*</span></label>
+          <select class="form-select" id="organization" name="organization" required>
+            <option value="">Select organization</option>
+            {% for org in organizations %}
+            <option value="{{ org.id }}">{{ org.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="form-label" for="supervisor">Supervisor <span class="req">*</span></label>
+          <select class="form-select" id="supervisor" name="supervisor" required>
+            <option value="">Select supervisor</option>
+            {% for supervisor in supervisors %}
+            <option value="{{ supervisor.id }}">{{ supervisor.get_full_name|default:supervisor.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="form-label" for="required_hours">Required hours <span class="req">*</span></label>
+            <input class="form-control" id="required_hours" name="required_hours" type="number" step="0.01" value="486" required>
+            <p class="form-hint">Default academic load is 486 hours.</p>
+          </div>
+          <div class="field">
+            <label class="form-label" for="start_date">Start date <span class="req">*</span></label>
+            <input class="form-control" id="start_date" name="start_date" type="date" required>
+          </div>
+        </div>
+        <div class="field">
+          <label class="form-label" for="position_title">Position title</label>
+          <input class="form-control" id="position_title" name="position_title" placeholder="e.g. Software Intern">
+        </div>
+        <div class="ojt-modal__actions">
+          <button class="ti-btn ti-btn-ghost !mb-0" type="button" data-close-modal>Cancel</button>
+          <button class="ti-btn bg-primary !mb-0" type="submit">Save placement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="ojt-modal" id="placement-edit" hidden>
+  <div class="ojt-modal__backdrop" data-close-modal></div>
+  <div class="ojt-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="placement-edit-title">
+    <div class="ojt-modal__head">
+      <div>
+        <h2 id="placement-edit-title">Edit placement</h2>
+        <p>Update the assignment, hours, or status.</p>
+      </div>
+      <button class="ojt-modal__close" type="button" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="ojt-modal__body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="placement_id" value="">
+        <div class="field">
+          <label class="form-label" for="edit_intern">Intern <span class="req">*</span></label>
+          <select class="form-select" id="edit_intern" name="intern" required>
+            <option value="">Select intern</option>
+            {% for intern in interns %}
+            <option value="{{ intern.id }}">{{ intern.get_full_name|default:intern.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="form-label" for="edit_organization">Organization <span class="req">*</span></label>
+          <select class="form-select" id="edit_organization" name="organization" required>
+            <option value="">Select organization</option>
+            {% for org in organizations %}
+            <option value="{{ org.id }}">{{ org.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="form-label" for="edit_supervisor">Supervisor <span class="req">*</span></label>
+          <select class="form-select" id="edit_supervisor" name="supervisor" required>
+            <option value="">Select supervisor</option>
+            {% for supervisor in supervisors %}
+            <option value="{{ supervisor.id }}">{{ supervisor.get_full_name|default:supervisor.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="form-label" for="edit_required_hours">Required hours <span class="req">*</span></label>
+            <input class="form-control" id="edit_required_hours" name="required_hours" type="number" step="0.01" required>
+          </div>
+          <div class="field">
+            <label class="form-label" for="edit_start_date">Start date <span class="req">*</span></label>
+            <input class="form-control" id="edit_start_date" name="start_date" type="date" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="form-label" for="edit_position_title">Position title</label>
+            <input class="form-control" id="edit_position_title" name="position_title">
+          </div>
+          <div class="field">
+            <label class="form-label" for="edit_status">Status <span class="req">*</span></label>
+            <select class="form-select" id="edit_status" name="status" required>
+              <option value="pending">Pending</option>
+              <option value="active">Active</option>
+              <option value="completed">Completed</option>
+              <option value="terminated">Terminated</option>
+            </select>
+          </div>
+        </div>
+        <div class="ojt-modal__actions">
+          <button class="ti-btn ti-btn-ghost !mb-0" type="button" data-close-modal>Cancel</button>
+          <button class="ti-btn bg-primary !mb-0" type="submit">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var search = document.getElementById("placement-search");
+  var status = document.getElementById("placement-status");
+  var table = document.getElementById("placement-table");
+  if (!search || !status || !table) return;
+  var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr[data-search]"));
+  function apply() {
+    var q = (search.value || "").toLowerCase().trim();
+    var st = (status.value || "").toLowerCase();
+    rows.forEach(function (row) {
+      var hay = (row.getAttribute("data-search") || "").toLowerCase();
+      var rowStatus = (row.getAttribute("data-status") || "").toLowerCase();
+      var ok = (!q || hay.indexOf(q) !== -1) && (!st || rowStatus === st);
+      row.style.display = ok ? "" : "none";
+    });
+  }
+  search.addEventListener("input", apply);
+  status.addEventListener("change", apply);
+})();
+</script>
 {% endblock %}

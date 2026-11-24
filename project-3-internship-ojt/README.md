@@ -10,16 +10,17 @@ Full-stack capstone: **Django + DRF + PostgreSQL-ready backend**, **Django web p
 - Daily accomplishments with file attachments and review workflow
 - Validated hours / remaining hours progress
 - Supervisor evaluations
-- Coordinator web dashboard and reports
+- Coordinator web dashboard and reports (progress, missing weekday submissions, attendance/evaluation summaries)
 - JWT-secured REST APIs + OpenAPI/Swagger at `/api/docs/`
-- Seeded demo data and automated API tests
+- Seeded demo data and automated API/portal tests
 
 ## Quick start (backend)
 
 ```powershell
-cd c:\Users\USER\Documents\mobiledev
+cd "c:\Users\HP\Documents\MOBILE APPDEV\project-3-internship-ojt\backend"
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-cd backend
+pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver 0.0.0.0:8000
@@ -40,11 +41,12 @@ Open:
 | Supervisor | supervisor | Super@12345 |
 | Intern | intern | Intern@12345 |
 
-## PostgreSQL (optional)
+## PostgreSQL (faculty / final demo)
 
-Docker Desktop must be running:
+Docker Desktop must be running from the project root:
 
 ```powershell
+cd "c:\Users\HP\Documents\MOBILE APPDEV\project-3-internship-ojt"
 docker compose up -d
 ```
 
@@ -67,20 +69,28 @@ See [`mobile/README.md`](mobile/README.md).
 
 ```powershell
 cd mobile
-flutter create --project-name ojt_monitor .
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+```
+
+Release APK:
+
+```powershell
+.\scripts\build-apk.ps1 -ApiBaseUrl "http://10.0.2.2:8000/api"
 ```
 
 ## Tests
 
 ```powershell
 cd backend
-python manage.py test internships.tests
+.\.venv\Scripts\Activate.ps1
+python manage.py test
 ```
 
 ## Documentation
 
+- [`docs/project-3-demo-checklist.md`](docs/project-3-demo-checklist.md) — demo walkthrough
+- [`docs/project-3-architecture.md`](docs/project-3-architecture.md) — system diagram / layers
 - [`docs/ERD.md`](docs/ERD.md) — data model
 - [`docs/API.md`](docs/API.md) — endpoint summary
 - Live OpenAPI: `/api/docs/`
@@ -91,3 +101,4 @@ python manage.py test internships.tests
 2. Record persists via DRF into the database
 3. Supervisor/coordinator reviews attendance/accomplishment in Flutter or Django web portal
 4. Intern Progress tab shows updated validated hours
+5. Coordinator opens Reports for completion + missing submissions

@@ -1,35 +1,248 @@
 {% extends "base.html" %}
-{% block title %}Organizations · OJT Monitoring{% endblock %}
+{% block title %}Organizations · OJT Monitor{% endblock %}
 {% block content %}
-<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+<div class="page-header-breadcrumb">
   <div>
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Partner organizations</h5>
-    <p class="text-textmuted mb-0 text-[0.8rem]">Company profiles, sites, and contact details.</p>
+    <h5 class="page-title mb-0">Partner organizations</h5>
+    <p class="page-lede mb-0">Company profiles, sites, and contact details.</p>
+  </div>
+  <div class="page-actions">
+    <button class="ti-btn bg-primary !mb-0" type="button" data-open-modal="org-modal">+ Add organization</button>
   </div>
 </div>
 
-<div class="grid grid-cols-12 gap-x-6">
-  {% for org in organizations %}
-  <div class="xl:col-span-6 col-span-12">
-    <div class="box">
-      <div class="box-body">
-        <h4 class="box-title mb-1">{{ org.name }}</h4>
-        <p class="text-textmuted mb-2">{{ org.address|default:"No address on file" }}</p>
-        <p class="mb-3">{{ org.contact_person }} · {{ org.contact_email }} · {{ org.contact_phone }}</p>
-        <div class="flex flex-wrap gap-2">
-          {% for site in org.sites.all %}
-            <span class="status status-active">{{ site.name }}{% if site.city %} · {{ site.city }}{% endif %}</span>
-          {% empty %}
-            <span class="text-textmuted text-[0.8rem]">No sites listed</span>
-          {% endfor %}
-        </div>
-      </div>
+<div class="soft-banner">
+  <span class="soft-banner-icon" aria-hidden="true"><i class="ri-building-line"></i></span>
+  <div>
+    <p class="soft-banner-title">{% if organizations %}{{ organizations|length }} organization{{ organizations|length|pluralize }}{% else %}No organizations yet{% endif %}</p>
+    <p class="soft-banner-sub">Keep contacts current so supervisors can be reached during reviews.</p>
+  </div>
+</div>
+
+<div class="box list-card">
+  <div class="box-header">
+    <h4 class="box-title">Organization list</h4>
+    <div class="toolbar">
+      <input type="search" id="org-search" class="form-control toolbar-search" placeholder="Search name, contact, or site…" aria-label="Search organizations">
     </div>
   </div>
-  {% empty %}
-  <div class="col-span-12">
-    <div class="box"><div class="box-body text-textmuted">No organizations registered.</div></div>
+  <div class="box-body !p-0">
+    <div class="table-responsive">
+      <table class="ti-custom-table ti-custom-table-head data-table w-full" id="org-table">
+        <thead>
+          <tr>
+            <th>Organization</th>
+            <th>Contact</th>
+            <th>Sites</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for org in organizations %}
+          <tr data-search="{{ org.name }} {{ org.address }} {{ org.contact_person }} {{ org.contact_email }} {{ org.contact_phone }} {% for site in org.sites.all %}{{ site.name }} {{ site.city }} {% endfor %}">
+            <td>
+              <div class="stack-cell">
+                <strong>{{ org.name }}</strong>
+                <span>{{ org.address|default:"No address on file" }}</span>
+              </div>
+            </td>
+            <td>
+              <div class="stack-cell">
+                <strong>{{ org.contact_person|default:"No contact" }}</strong>
+                {% if org.contact_email %}<span>{{ org.contact_email }}</span>{% endif %}
+                {% if org.contact_phone %}<span>{{ org.contact_phone }}</span>{% endif %}
+              </div>
+            </td>
+            <td>
+              <div class="chip-row">
+                {% for site in org.sites.all %}
+                  <span class="status status-active">{{ site.name }}{% if site.city %} · {{ site.city }}{% endif %}</span>
+                {% empty %}
+                  <span class="meta-chip meta-chip--muted">No sites</span>
+                {% endfor %}
+              </div>
+            </td>
+            <td class="col-actions">
+              <div class="row-actions">
+                <button
+                  class="ti-btn ti-btn-ghost queue-action-btn !mb-0"
+                  type="button"
+                  data-open-modal="org-edit"
+                  data-bind-form
+                  data-set-organization_id="{{ org.id }}"
+                  data-set-name="{{ org.name }}"
+                  data-set-address="{{ org.address }}"
+                  data-set-contact_person="{{ org.contact_person }}"
+                  data-set-contact_email="{{ org.contact_email }}"
+                  data-set-contact_phone="{{ org.contact_phone }}"
+                >Edit</button>
+                <button
+                  class="ti-btn ti-btn-ghost queue-action-btn !mb-0"
+                  type="button"
+                  data-open-modal="site-modal"
+                  data-org-id="{{ org.id }}"
+                  data-org-name="{{ org.name }}"
+                >Add site</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" class="empty-cell">
+              <div class="empty-state">
+                <i class="ri-building-line" aria-hidden="true"></i>
+                No organizations registered.
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
-  {% endfor %}
 </div>
+
+<div class="ojt-modal" id="org-modal" hidden>
+  <div class="ojt-modal__backdrop" data-close-modal></div>
+  <div class="ojt-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="org-modal-title">
+    <div class="ojt-modal__head">
+      <div>
+        <h2 id="org-modal-title">Add organization</h2>
+        <p>Register a host company and its main contact.</p>
+      </div>
+      <button class="ojt-modal__close" type="button" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="ojt-modal__body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="field">
+          <label class="form-label" for="name">Name <span class="req">*</span></label>
+          <input class="form-control" id="name" name="name" required>
+        </div>
+        <div class="field">
+          <label class="form-label" for="address">Address</label>
+          <textarea class="form-control" id="address" name="address" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label class="form-label" for="contact_person">Contact person</label>
+          <input class="form-control" id="contact_person" name="contact_person">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="form-label" for="contact_email">Contact email</label>
+            <input class="form-control" id="contact_email" name="contact_email" type="email">
+          </div>
+          <div class="field">
+            <label class="form-label" for="contact_phone">Contact phone</label>
+            <input class="form-control" id="contact_phone" name="contact_phone">
+          </div>
+        </div>
+        <div class="ojt-modal__actions">
+          <button class="ti-btn ti-btn-ghost !mb-0" type="button" data-close-modal>Cancel</button>
+          <button class="ti-btn bg-primary !mb-0" type="submit">Save organization</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="ojt-modal" id="org-edit" hidden>
+  <div class="ojt-modal__backdrop" data-close-modal></div>
+  <div class="ojt-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="org-edit-title">
+    <div class="ojt-modal__head">
+      <div>
+        <h2 id="org-edit-title">Edit organization</h2>
+        <p>Update the company profile and main contact.</p>
+      </div>
+      <button class="ojt-modal__close" type="button" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="ojt-modal__body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_org">
+        <input type="hidden" name="organization_id" value="">
+        <div class="field">
+          <label class="form-label" for="edit_name">Name <span class="req">*</span></label>
+          <input class="form-control" id="edit_name" name="name" required>
+        </div>
+        <div class="field">
+          <label class="form-label" for="edit_address">Address</label>
+          <textarea class="form-control" id="edit_address" name="address" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label class="form-label" for="edit_contact_person">Contact person</label>
+          <input class="form-control" id="edit_contact_person" name="contact_person">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="form-label" for="edit_contact_email">Contact email</label>
+            <input class="form-control" id="edit_contact_email" name="contact_email" type="email">
+          </div>
+          <div class="field">
+            <label class="form-label" for="edit_contact_phone">Contact phone</label>
+            <input class="form-control" id="edit_contact_phone" name="contact_phone">
+          </div>
+        </div>
+        <div class="ojt-modal__actions">
+          <button class="ti-btn ti-btn-ghost !mb-0" type="button" data-close-modal>Cancel</button>
+          <button class="ti-btn bg-primary !mb-0" type="submit">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="ojt-modal" id="site-modal" hidden>
+  <div class="ojt-modal__backdrop" data-close-modal></div>
+  <div class="ojt-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="site-modal-title">
+    <div class="ojt-modal__head">
+      <div>
+        <h2 id="site-modal-title">Add internship site</h2>
+        <p data-org-label></p>
+      </div>
+      <button class="ojt-modal__close" type="button" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="ojt-modal__body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_site">
+        <input type="hidden" name="organization_id" value="">
+        <div class="field">
+          <label class="form-label" for="site_name">Site name <span class="req">*</span></label>
+          <input class="form-control" id="site_name" name="site_name" required>
+        </div>
+        <div class="field">
+          <label class="form-label" for="site_city">City</label>
+          <input class="form-control" id="site_city" name="site_city">
+        </div>
+        <div class="field">
+          <label class="form-label" for="site_address">Address</label>
+          <input class="form-control" id="site_address" name="site_address">
+        </div>
+        <div class="ojt-modal__actions">
+          <button class="ti-btn ti-btn-ghost !mb-0" type="button" data-close-modal>Cancel</button>
+          <button class="ti-btn bg-primary !mb-0" type="submit">Add site</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var search = document.getElementById("org-search");
+  var table = document.getElementById("org-table");
+  if (!search || !table) return;
+  var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr[data-search]"));
+  search.addEventListener("input", function () {
+    var q = (search.value || "").toLowerCase().trim();
+    rows.forEach(function (row) {
+      var hay = (row.getAttribute("data-search") || "").toLowerCase();
+      row.style.display = !q || hay.indexOf(q) !== -1 ? "" : "none";
+    });
+  });
+})();
+</script>
 {% endblock %}

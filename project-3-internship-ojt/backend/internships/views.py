@@ -23,8 +23,11 @@ from .serializers import (
     AccomplishmentReviewSerializer,
     AccomplishmentSerializer,
     AttendanceRecordSerializer,
+    AttendanceReportSerializer,
     AttendanceReviewSerializer,
+    EvaluationReportSerializer,
     EvaluationSerializer,
+    MissingSubmissionSerializer,
     NotificationSerializer,
     OrganizationSerializer,
     OrganizationSiteSerializer,
@@ -32,7 +35,13 @@ from .serializers import (
     ProgressReportSerializer,
     SupervisorAssignmentSerializer,
 )
-from .services import mark_reviewed, notify
+from .services import (
+    attendance_summary,
+    evaluation_summary,
+    mark_reviewed,
+    missing_submission_gaps,
+    notify,
+)
 
 User = get_user_model()
 
@@ -346,6 +355,8 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ProgressReportView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
     def get(self, request):
         placements = scoped_placements(request.user).annotate(
             pending_attendance=Count(
@@ -376,6 +387,39 @@ class ProgressReportView(APIView):
             )
         serializer = ProgressReportSerializer(data, many=True)
         return Response(serializer.data)
+
+
+class MissingSubmissionsReportView(APIView):
+    """Weekday dates with no attendance and/or accomplishment submission."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        from django.utils.dateparse import parse_date
+
+        start_date = parse_date(start) if start else None
+        end_date = parse_date(end) if end else None
+        placements = scoped_placements(request.user).filter(status=Placement.Status.ACTIVE)
+        gaps = missing_submission_gaps(placements, start=start_date, end=end_date)
+        return Response(MissingSubmissionSerializer(gaps, many=True).data)
+
+
+class AttendanceReportView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        placements = scoped_placements(request.user).prefetch_related("attendance_records")
+        return Response(AttendanceReportSerializer(attendance_summary(placements), many=True).data)
+
+
+class EvaluationReportView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        placements = scoped_placements(request.user)
+        return Response(EvaluationReportSerializer(evaluation_summary(placements), many=True).data)
 
 
 class DashboardStatsView(APIView):

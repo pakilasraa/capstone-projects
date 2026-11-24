@@ -39,6 +39,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       await auth.login(username, password);
+      final loggedIn = auth.currentUser;
+      if (loggedIn != null && loggedIn.isCoordinator) {
+        await auth.logout();
+        error =
+            'Coordinators and administrators use the Django web portal at http://127.0.0.1:8000/';
+        return false;
+      }
       return true;
     } on ApiException catch (e) {
       error = e.message;
@@ -50,6 +57,31 @@ class AppState extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> register(Map<String, dynamic> body) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await auth.register(body);
+      return true;
+    } on ApiException catch (e) {
+      error = e.message;
+      return false;
+    } catch (e) {
+      error = e.toString();
+      return false;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Throws [ApiException] when the server rejects the update.
+  Future<void> updateProfile(Map<String, dynamic> body) async {
+    await auth.updateProfile(body);
+    notifyListeners();
   }
 
   Future<void> logout() async {

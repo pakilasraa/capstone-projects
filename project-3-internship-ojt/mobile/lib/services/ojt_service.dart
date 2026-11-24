@@ -15,7 +15,8 @@ class OjtService {
     return await _api.get('dashboard/') as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> placements() async => _results(await _api.get('placements/'));
+  Future<List<dynamic>> placements() async =>
+      _results(await _api.get('placements/'));
 
   Future<Map<String, dynamic>> placement(int id) async {
     return await _api.get('placements/$id/') as Map<String, dynamic>;
@@ -39,14 +40,16 @@ class OjtService {
     }) as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> timeOut(int id, {double? latitude, double? longitude}) async {
+  Future<Map<String, dynamic>> timeOut(int id,
+      {double? latitude, double? longitude}) async {
     return await _api.post('attendance/$id/time-out/', body: {
       if (latitude != null) 'latitude': latitude.toStringAsFixed(6),
       if (longitude != null) 'longitude': longitude.toStringAsFixed(6),
     }) as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> reviewAttendance(int id, String status, {String notes = ''}) async {
+  Future<Map<String, dynamic>> reviewAttendance(int id, String status,
+      {String notes = ''}) async {
     return await _api.post('attendance/$id/review/', body: {
       'status': status,
       'review_notes': notes,
@@ -106,7 +109,8 @@ class OjtService {
     return const [];
   }
 
-  Future<List<dynamic>> notifications() async => _results(await _api.get('notifications/'));
+  Future<List<dynamic>> notifications() async =>
+      _results(await _api.get('notifications/'));
 
   Future<Map<String, dynamic>> submitEvaluation({
     required int placementId,
@@ -130,5 +134,6 @@ class OjtService {
     }) as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> evaluations() async => _results(await _api.get('evaluations/'));
+  Future<List<dynamic>> evaluations() async =>
+      _results(await _api.get('evaluations/'));
 }

@@ -73,7 +73,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
       await _load();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
   }
@@ -95,8 +96,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 ? 'Track intern hour completion and submit evaluations.'
                 : 'Only approved attendance hours count toward your total.',
           ),
+          SoftBanner(
+            icon: Icons.insights_rounded,
+            title: 'Hour progress',
+            subtitle: user.isSupervisor
+                ? 'Evaluations unlock after reviewing intern performance.'
+                : 'Remaining hours update when attendance is approved.',
+          ),
           if (rows.isEmpty)
-            const EmptyNote(message: 'No placement progress available.'),
+            const EmptyNote(
+              message: 'No placement progress available.',
+              icon: Icons.trending_up_rounded,
+            ),
           ...rows.map((raw) {
             final row = raw as Map<String, dynamic>;
             final progress = (row['progress_percent'] as num?)?.toDouble() ?? 0;
@@ -110,49 +121,71 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
-                            '${row['intern']} · ${row['organization']}',
+                            '${row['intern']}',
                             style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.ink,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                              fontSize: 15,
                             ),
                           ),
                         ),
                         StatusBadge(status: status),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 4),
                     Text(
-                      'Validated ${row['validated_hours']} / ${row['required_hours']} hrs'
-                      ' · Remaining ${row['remaining_hours']}',
-                      style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                      '${row['organization']}',
+                      style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: (progress / 100).clamp(0, 1),
-                        minHeight: 8,
-                      ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        MetaChip(
+                          icon: Icons.check_circle_outline,
+                          label: 'Validated ${row['validated_hours']}',
+                        ),
+                        MetaChip(
+                          icon: Icons.flag_outlined,
+                          label: 'Required ${row['required_hours']}',
+                        ),
+                        MetaChip(
+                          icon: Icons.hourglass_bottom_rounded,
+                          label: 'Left ${row['remaining_hours']}',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    ProgressBar(
+                      percent: progress,
+                      label: '${progress.toStringAsFixed(1)}%',
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      '${progress.toStringAsFixed(1)}%',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.accent,
-                      ),
+                    const Text(
+                      'Complete',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                     if (user.isSupervisor && !hasEval) ...[
                       const Divider(height: 28),
                       const Text(
                         'Submit evaluation',
                         style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
                         ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Rate each competency from 1 to 5.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12),
                       ),
                       const SizedBox(height: 8),
                       _RatingRow(
@@ -181,10 +214,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         onChanged: (v) => setState(() => adaptability = v),
                       ),
                       const SizedBox(height: 8),
-                      TextField(
-                        controller: _comments,
-                        maxLines: 3,
-                        decoration: const InputDecoration(labelText: 'Comments'),
+                      LabeledField(
+                        label: 'Comments',
+                        child: TextField(
+                          controller: _comments,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            hintText: 'Optional feedback for the intern',
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
@@ -230,7 +268,10 @@ class _RatingRow extends StatelessWidget {
           width: 120,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.muted,
+                fontWeight: FontWeight.w600),
           ),
         ),
         Expanded(
@@ -243,9 +284,18 @@ class _RatingRow extends StatelessWidget {
             onChanged: (v) => onChanged(v.round()),
           ),
         ),
-        Text(
-          '$value',
-          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink),
+        Container(
+          width: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.blush,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+          ),
+          child: Text(
+            '$value',
+            style: const TextStyle(
+                fontWeight: FontWeight.w700, color: AppColors.roseDeep),
+          ),
         ),
       ],
     );

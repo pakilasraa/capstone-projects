@@ -16,7 +16,7 @@ flutter pub get
 
 ## Configure API base URL
 
-Default for Android emulator: `http://10.0.2.2:8000/api`
+Defaults: Chrome/desktop → `http://127.0.0.1:8000/api`; Android emulator → `http://10.0.2.2:8000/api`
 
 For a physical device, pass your PC LAN IP:
 

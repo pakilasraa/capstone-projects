@@ -1,17 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Reports · OJT Monitoring{% endblock %}
+{% block title %}Reports · OJT Monitor{% endblock %}
 {% block content %}
-<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+<div class="page-header-breadcrumb">
   <div>
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Attendance &amp; progress reports</h5>
-    <p class="text-textmuted mb-0 text-[0.8rem]">Generated {{ generated_at }}</p>
+    <h5 class="page-title mb-0">Attendance &amp; progress reports</h5>
+    <p class="page-lede mb-0">Generated {{ generated_at }}</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="ti-btn ti-btn-ghost !mb-0" onclick="window.print()">
+      <i class="ri-printer-line"></i> Print
+    </button>
   </div>
 </div>
 
-<div class="box">
+<div class="soft-banner">
+  <span class="soft-banner-icon" aria-hidden="true"><i class="ri-bar-chart-box-line"></i></span>
+  <div>
+    <p class="soft-banner-title">Coordinator summary</p>
+    <p class="soft-banner-sub">Completion rates, pending reviews, and weekday submission gaps.</p>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card kpi-card--primary">
+    <div class="kpi-top"><p class="kpi-label">Placements</p><span class="kpi-icon" aria-hidden="true"><i class="ri-briefcase-line"></i></span></div>
+    <p class="kpi-value">{{ rows|length }}</p>
+  </div>
+  <div class="kpi-card" style="--kpi-accent: var(--ojt-warning);">
+    <div class="kpi-top"><p class="kpi-label">Gap rows</p><span class="kpi-icon" aria-hidden="true"><i class="ri-calendar-close-line"></i></span></div>
+    <p class="kpi-value">{{ gaps|length }}</p>
+  </div>
+  <div class="kpi-card" style="--kpi-accent: var(--ojt-coral);">
+    <div class="kpi-top"><p class="kpi-label">With evaluation</p><span class="kpi-icon" aria-hidden="true"><i class="ri-star-line"></i></span></div>
+    <p class="kpi-value">{{ eval_count }}</p>
+  </div>
+  <div class="kpi-card" style="--kpi-accent: var(--ojt-info);">
+    <div class="kpi-top"><p class="kpi-label">Active tracked</p><span class="kpi-icon" aria-hidden="true"><i class="ri-file-chart-line"></i></span></div>
+    <p class="kpi-value">{{ rows|length }}</p>
+  </div>
+</div>
+
+
+<div class="box list-card">
+  <div class="box-header">
+    <div class="list-card__intro">
+      <h4 class="box-title">Completion summaries</h4>
+      <p class="list-card__sub">Validated hours come from approved attendance only.</p>
+    </div>
+    <div class="toolbar">
+      <input type="search" id="report-search" class="form-control toolbar-search" placeholder="Search intern or organization…" aria-label="Search completion rows">
+    </div>
+  </div>
   <div class="box-body !p-0">
     <div class="table-responsive">
-      <table class="ti-custom-table ti-custom-table-head w-full">
+      <table class="ti-custom-table ti-custom-table-head data-table w-full" id="report-table">
         <thead>
           <tr>
             <th>Intern</th>
@@ -19,29 +61,182 @@
             <th>Validated</th>
             <th>Remaining</th>
             <th>Progress</th>
-            <th>Pending attendance</th>
+            <th>Pending att.</th>
+            <th>Pending reports</th>
             <th>Evaluation</th>
             <th>Status</th>
           </tr>
         </thead>
         <tbody>
           {% for row in rows %}
-          <tr>
-            <td>{{ row.placement.intern.get_full_name|default:row.placement.intern.username }}</td>
+          <tr data-search="{{ row.placement.intern.get_full_name|default:row.placement.intern.username }} {{ row.placement.organization.name }}">
+            <td><strong>{{ row.placement.intern.get_full_name|default:row.placement.intern.username }}</strong></td>
             <td>{{ row.placement.organization.name }}</td>
-            <td>{{ row.validated }}</td>
-            <td>{{ row.remaining }}</td>
-            <td>{{ row.progress|floatformat:1 }}%</td>
-            <td>{{ row.missing_attendance }}</td>
-            <td>{% if row.has_eval %}Yes{% else %}No{% endif %}</td>
+            <td class="num">{{ row.validated }}</td>
+            <td class="num">{{ row.remaining }}</td>
+            <td>
+              <div class="progress-inline">
+                <div class="progress-track"><div class="progress-fill" style="width: {{ row.progress }}%"></div></div>
+                <span>{{ row.progress|floatformat:1 }}%</span>
+              </div>
+            </td>
+            <td class="num">{{ row.pending_attendance }}</td>
+            <td class="num">{{ row.pending_accomplishments }}</td>
+            <td>
+              {% if row.has_eval %}
+                <span class="status status-approved">On file</span>
+              {% else %}
+                <span class="status status-pending">Missing</span>
+              {% endif %}
+            </td>
             <td>{% include "partials/_status.html" with code=row.placement.status label=row.placement.status %}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="8" class="text-textmuted">No data.</td></tr>
+          <tr>
+            <td colspan="9" class="empty-cell">
+              <div class="empty-state">
+                <i class="ri-bar-chart-line" aria-hidden="true"></i>
+                No data.
+              </div>
+            </td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
+<div class="box list-card">
+  <div class="box-header">
+    <div class="list-card__intro">
+      <h4 class="box-title">Missing submissions</h4>
+      <p class="list-card__sub">Weekdays with no attendance and/or no accomplishment logged.</p>
+    </div>
+    <div class="toolbar">
+      <input type="search" id="gap-search" class="form-control toolbar-search" placeholder="Search gaps…" aria-label="Search missing submissions">
+      <input type="date" id="gap-from" class="form-control toolbar-filter toolbar-filter--date" aria-label="From date">
+      <input type="date" id="gap-to" class="form-control toolbar-filter toolbar-filter--date" aria-label="To date">
+    </div>
+  </div>
+  <div class="box-body !p-0">
+    <div class="table-responsive">
+      <table class="ti-custom-table ti-custom-table-head data-table w-full" id="gap-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Intern</th>
+            <th>Organization</th>
+            <th>Missing attendance</th>
+            <th>Missing accomplishment</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for gap in gaps %}
+          <tr data-search="{{ gap.intern }} {{ gap.organization }} {{ gap.date }}" data-date="{{ gap.date|date:'Y-m-d' }}">
+            <td class="num">{{ gap.date }}</td>
+            <td><strong>{{ gap.intern }}</strong></td>
+            <td>{{ gap.organization }}</td>
+            <td>
+              {% if gap.missing_attendance %}
+                <span class="gap-flag gap-flag--att"><i class="ri-close-circle-line"></i> Missing attendance</span>
+              {% else %}
+                <span class="gap-flag gap-flag--no">Logged</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if gap.missing_accomplishment %}
+                <span class="gap-flag gap-flag--acc"><i class="ri-close-circle-line"></i> Missing report</span>
+              {% else %}
+                <span class="gap-flag gap-flag--no">Logged</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="empty-cell">
+              <div class="empty-state">
+                <i class="ri-calendar-check-line" aria-hidden="true"></i>
+                No missing weekday submissions in the current windows.
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager" id="gap-pager" hidden>
+      <button type="button" class="ti-btn ti-btn-ghost queue-action-btn !mb-0" id="gap-prev">Previous</button>
+      <span id="gap-page-label"></span>
+      <button type="button" class="ti-btn ti-btn-ghost queue-action-btn !mb-0" id="gap-next">Next</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  function wire(inputId, tableId) {
+    var search = document.getElementById(inputId);
+    var table = document.getElementById(tableId);
+    if (!search || !table) return;
+    var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr[data-search]"));
+    search.addEventListener("input", function () {
+      var q = (search.value || "").toLowerCase().trim();
+      rows.forEach(function (row) {
+        var hay = (row.getAttribute("data-search") || "").toLowerCase();
+        row.style.display = !q || hay.indexOf(q) !== -1 ? "" : "none";
+      });
+    });
+  }
+  wire("report-search", "report-table");
+
+  var gapSearch = document.getElementById("gap-search");
+  var gapFrom = document.getElementById("gap-from");
+  var gapTo = document.getElementById("gap-to");
+  var gapTable = document.getElementById("gap-table");
+  var pager = document.getElementById("gap-pager");
+  var label = document.getElementById("gap-page-label");
+  var prev = document.getElementById("gap-prev");
+  var next = document.getElementById("gap-next");
+  if (!gapSearch || !gapTable) return;
+  var rows = Array.prototype.slice.call(gapTable.querySelectorAll("tbody tr[data-search]"));
+  var page = 0;
+  var pageSize = 12;
+
+  function matched() {
+    var q = (gapSearch.value || "").toLowerCase().trim();
+    var from = gapFrom && gapFrom.value ? gapFrom.value : "";
+    var to = gapTo && gapTo.value ? gapTo.value : "";
+    return rows.filter(function (row) {
+      var hay = (row.getAttribute("data-search") || "").toLowerCase();
+      var date = row.getAttribute("data-date") || "";
+      if (q && hay.indexOf(q) === -1) return false;
+      if (from && date < from) return false;
+      if (to && date > to) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    var list = matched();
+    var pages = Math.max(1, Math.ceil(list.length / pageSize));
+    if (page >= pages) page = pages - 1;
+    rows.forEach(function (row) { row.style.display = "none"; });
+    list.slice(page * pageSize, page * pageSize + pageSize).forEach(function (row) {
+      row.style.display = "";
+    });
+    if (pager) pager.hidden = list.length <= pageSize;
+    if (label) label.textContent = (page + 1) + " / " + pages;
+  }
+
+  gapSearch.addEventListener("input", function () { page = 0; render(); });
+  if (gapFrom) gapFrom.addEventListener("change", function () { page = 0; render(); });
+  if (gapTo) gapTo.addEventListener("change", function () { page = 0; render(); });
+  if (prev) prev.addEventListener("click", function () { if (page > 0) { page -= 1; render(); } });
+  if (next) next.addEventListener("click", function () { page += 1; render(); });
+  render();
+})();
+</script>
 {% endblock %}

@@ -3,9 +3,12 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     AccomplishmentViewSet,
+    AttendanceReportView,
     AttendanceViewSet,
     DashboardStatsView,
+    EvaluationReportView,
     EvaluationViewSet,
+    MissingSubmissionsReportView,
     NotificationViewSet,
     OrganizationSiteViewSet,
     OrganizationViewSet,
@@ -27,5 +30,12 @@ router.register("notifications", NotificationViewSet, basename="notification")
 urlpatterns = [
     path("dashboard/", DashboardStatsView.as_view(), name="api-dashboard"),
     path("reports/progress/", ProgressReportView.as_view(), name="api-progress-report"),
+    path(
+        "reports/missing-submissions/",
+        MissingSubmissionsReportView.as_view(),
+        name="api-missing-submissions",
+    ),
+    path("reports/attendance/", AttendanceReportView.as_view(), name="api-attendance-report"),
+    path("reports/evaluations/", EvaluationReportView.as_view(), name="api-evaluation-report"),
     path("", include(router.urls)),
 ]

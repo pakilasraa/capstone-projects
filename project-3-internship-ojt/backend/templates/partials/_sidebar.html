@@ -50,16 +50,26 @@
           </a>
         </li>
         {% endif %}
-        <li class="slide">
-          <a class="side-menu__item" href="/api/docs/" target="_blank" rel="noopener">
-            <i class="side-menu__icon ri-code-s-slash-line"></i>
-            <span class="side-menu__label">API Docs</span>
-          </a>
-        </li>
       </ul>
       <div class="slide-right" id="slide-right" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" fill="#7b8191" width="24" height="24" viewBox="0 0 24 24"><path d="M10.707 17.707 16.414 12l-5.707-5.707-1.414 1.414L13.586 12l-4.293 4.293z"></path></svg>
       </div>
     </nav>
+  </div>
+  <div class="sidebar-account">
+    <div class="sidebar-account__meta">
+      <p class="sidebar-account__label">Signed in as</p>
+      <p class="sidebar-account__name" title="{{ user.get_full_name|default:user.username }}">
+        {{ user.get_full_name|default:user.username }}
+      </p>
+      <p class="sidebar-account__role">{{ user.role }}</p>
+    </div>
+    <form class="sidebar-account__logout" method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="sidebar-logout-btn" type="submit">
+        <i class="ri-logout-box-r-line" aria-hidden="true"></i>
+        <span>Log out</span>
+      </button>
+    </form>
   </div>
 </aside>

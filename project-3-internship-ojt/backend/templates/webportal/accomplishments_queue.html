@@ -1,43 +1,141 @@
 {% extends "base.html" %}
-{% block title %}Accomplishments · OJT Monitoring{% endblock %}
+{% block title %}Accomplishments · OJT Monitor{% endblock %}
 {% block content %}
-<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+<div class="page-header-breadcrumb">
   <div>
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Accomplishment validation queue</h5>
-    <p class="text-textmuted mb-0 text-[0.8rem]">Review daily activity reports and attachments.</p>
+    <h5 class="page-title mb-0">Accomplishment validation</h5>
+    <p class="page-lede mb-0">Review daily activity reports and attachments.</p>
   </div>
 </div>
 
-<div class="box">
+<div class="soft-banner">
+  <span class="soft-banner-icon" aria-hidden="true"><i class="ri-file-list-3-line"></i></span>
+  <div>
+    <p class="soft-banner-title">{% if items %}{{ items|length }} pending report{{ items|length|pluralize }}{% else %}Queue is clear{% endif %}</p>
+    <p class="soft-banner-sub">Check narrative quality and attachments before approving.</p>
+  </div>
+</div>
+
+<div class="box list-card">
+  <div class="box-header">
+    <h4 class="box-title">Pending accomplishments</h4>
+    <div class="toolbar">
+      <input type="search" id="acc-search" class="form-control toolbar-search" placeholder="Search intern or title…" aria-label="Search accomplishments">
+    </div>
+  </div>
   <div class="box-body !p-0">
     <div class="table-responsive">
-      <table class="ti-custom-table ti-custom-table-head w-full">
+      <table class="ti-custom-table ti-custom-table-head data-table w-full" id="acc-table">
         <thead>
           <tr>
             <th>Date</th>
             <th>Intern</th>
             <th>Title</th>
             <th>Attachment</th>
-            <th></th>
+            <th>Status</th>
+            <th class="col-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for item in items %}
-          <tr>
-            <td>{{ item.date }}</td>
-            <td>{{ item.placement.intern.get_full_name|default:item.placement.intern.username }}</td>
+          <tr data-search="{{ item.placement.intern.get_full_name|default:item.placement.intern.username }} {{ item.title }}">
+            <td class="num">{{ item.date }}</td>
+            <td><strong>{{ item.placement.intern.get_full_name|default:item.placement.intern.username }}</strong></td>
             <td>{{ item.title }}</td>
-            <td>{% if item.attachment %}<a href="{{ item.attachment.url }}" target="_blank" rel="noopener">View</a>{% else %}—{% endif %}</td>
             <td>
-              <a class="ti-btn ti-btn-sm bg-primary text-white !mb-0" href="{% url 'review_accomplishment' item.id %}">Review</a>
+              {% if item.attachment %}
+                <a class="meta-chip" href="{{ item.attachment.url }}" target="_blank" rel="noopener"><i class="ri-attachment-2"></i> View attachment</a>
+              {% else %}
+                <span class="meta-chip meta-chip--muted"><i class="ri-attachment-2"></i> None</span>
+              {% endif %}
+            </td>
+            <td>{% include "partials/_status.html" with code=item.status label=item.status %}</td>
+            <td class="col-actions">
+              <div class="row-actions">
+              {% if user.is_coordinator or user.is_supervisor %}
+              <button
+                class="ti-btn bg-primary queue-action-btn !mb-0"
+                type="button"
+                data-open-modal="acc-review"
+                data-review-action="{% url 'review_accomplishment' item.id %}"
+                data-intern="{{ item.placement.intern.get_full_name|default:item.placement.intern.username }}"
+                data-org="{{ item.placement.organization.name }}"
+                data-date="{{ item.date }}"
+                data-title="{{ item.title }}"
+                data-narrative="{{ item.narrative }}"
+                {% if item.attachment %}data-file="{{ item.attachment.url }}"{% endif %}
+              >Review</button>
+              {% endif %}
+              </div>
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="5" class="text-textmuted">No pending accomplishments.</td></tr>
+          <tr>
+            <td colspan="6" class="empty-cell">
+              <div class="empty-state">
+                <i class="ri-file-check-line" aria-hidden="true"></i>
+                No pending accomplishments.
+              </div>
+            </td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
+<div class="ojt-modal" id="acc-review" hidden>
+  <div class="ojt-modal__backdrop" data-close-modal></div>
+  <div class="ojt-modal__dialog ojt-modal__dialog--wide" role="dialog" aria-modal="true" aria-labelledby="acc-review-title">
+    <div class="ojt-modal__head">
+      <div>
+        <h2 id="acc-review-title">Review accomplishment</h2>
+        <p>Read the full narrative, then approve or reject.</p>
+      </div>
+      <button class="ojt-modal__close" type="button" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="ojt-modal__body">
+      <dl class="review-grid">
+        <div><dt>Intern</dt><dd data-field="intern">—</dd></div>
+        <div><dt>Organization</dt><dd data-field="org">—</dd></div>
+        <div><dt>Date</dt><dd data-field="date">—</dd></div>
+        <div><dt>Title</dt><dd data-field="title">—</dd></div>
+      </dl>
+      <p class="form-label">Narrative</p>
+      <div class="review-narrative" data-field="narrative">—</div>
+      <p class="mb-3"><a data-file-link href="#" target="_blank" rel="noopener" hidden>View attachment</a></p>
+      <form method="post" action="">
+        {% csrf_token %}
+        <div class="field">
+          <label class="form-label" for="acc_review_notes">Reviewer feedback</label>
+          <textarea id="acc_review_notes" name="review_notes" class="form-control" rows="3" placeholder="Optional feedback or rejection reason"></textarea>
+        </div>
+        <div class="ojt-modal__actions">
+          <button class="ti-btn ti-btn-ghost !mb-0" type="button" data-close-modal>Cancel</button>
+          <button class="ti-btn ti-btn-outline-danger !mb-0" name="status" value="rejected" type="submit">Reject</button>
+          <button class="ti-btn bg-primary !mb-0" name="status" value="approved" type="submit">Approve</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var search = document.getElementById("acc-search");
+  var table = document.getElementById("acc-table");
+  if (!search || !table) return;
+  var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr[data-search]"));
+  search.addEventListener("input", function () {
+    var q = (search.value || "").toLowerCase().trim();
+    rows.forEach(function (row) {
+      var hay = (row.getAttribute("data-search") || "").toLowerCase();
+      row.style.display = !q || hay.indexOf(q) !== -1 ? "" : "none";
+    });
+  });
+})();
+</script>
 {% endblock %}

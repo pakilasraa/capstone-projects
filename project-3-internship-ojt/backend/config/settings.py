@@ -141,7 +141,13 @@ SIMPLE_JWT = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "OJT Monitoring API",
-    "DESCRIPTION": "Student Internship and On-the-Job Training Monitoring System",
+    "TITLE": "OJT Monitor API",
+    "DESCRIPTION": "Internship & OJT Monitoring System — attendance, accomplishments, placements, and progress.",
     "VERSION": "1.0.0",
+    "SWAGGER_UI_SETTINGS": {
+        "deepLinking": True,
+        "persistAuthorization": True,
+        "displayOperationId": False,
+        "filter": True,
+    },
 }

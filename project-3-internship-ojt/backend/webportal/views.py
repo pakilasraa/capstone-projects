@@ -1,16 +1,24 @@
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from internships.models import (
     Accomplishment,
     AttendanceRecord,
     Evaluation,
     Organization,
+    OrganizationSite,
     Placement,
 )
-from internships.services import mark_reviewed, notify
+from internships.services import mark_reviewed, missing_submission_gaps, notify
+
+User = get_user_model()
 
 
 def coordinator_required(user):
@@ -49,18 +57,111 @@ def dashboard(request):
 @login_required
 @user_passes_test(coordinator_required)
 def organizations(request):
+    if request.method == "POST":
+        action = request.POST.get("action", "create_org")
+        if action == "add_site":
+            org = get_object_or_404(Organization, pk=request.POST.get("organization_id"))
+            site_name = request.POST.get("site_name", "").strip()
+            if not site_name:
+                messages.error(request, "Enter the site name.")
+            else:
+                OrganizationSite.objects.create(
+                    organization=org,
+                    name=site_name,
+                    address=request.POST.get("site_address", "").strip(),
+                    city=request.POST.get("site_city", "").strip(),
+                )
+                messages.success(request, f"Site {site_name} was added to {org.name}.")
+            return redirect("organizations")
+
+        if action == "update_org":
+            org = get_object_or_404(Organization, pk=request.POST.get("organization_id"))
+            name = request.POST.get("name", "").strip()
+            if not name:
+                messages.error(request, "Enter the organization name.")
+                return redirect("organizations")
+            org.name = name
+            org.address = request.POST.get("address", "").strip()
+            org.contact_person = request.POST.get("contact_person", "").strip()
+            org.contact_email = request.POST.get("contact_email", "").strip()
+            org.contact_phone = request.POST.get("contact_phone", "").strip()
+            org.save()
+            messages.success(request, f"Organization {name} was updated.")
+            return redirect("organizations")
+
+        name = request.POST.get("name", "").strip()
+        if not name:
+            messages.error(request, "Enter the organization name.")
+        else:
+            Organization.objects.create(
+                name=name,
+                address=request.POST.get("address", "").strip(),
+                contact_person=request.POST.get("contact_person", "").strip(),
+                contact_email=request.POST.get("contact_email", "").strip(),
+                contact_phone=request.POST.get("contact_phone", "").strip(),
+            )
+            messages.success(request, f"Organization {name} was saved.")
+            return redirect("organizations")
     orgs = Organization.objects.prefetch_related("sites").all()
     return render(request, "webportal/organizations.html", {"organizations": orgs})
 
 
 @login_required
 def placements(request):
+    if request.method == "POST" and request.user.is_coordinator:
+        try:
+            intern = User.objects.get(pk=request.POST.get("intern"), role=User.Role.INTERN)
+            organization = Organization.objects.get(pk=request.POST.get("organization"))
+            supervisor = User.objects.get(
+                pk=request.POST.get("supervisor"),
+                role=User.Role.SUPERVISOR,
+            )
+            start_date = parse_date(request.POST.get("start_date", ""))
+            required_hours = Decimal(request.POST.get("required_hours") or "486")
+            if start_date is None:
+                raise ValueError("start date")
+            position_title = request.POST.get("position_title", "").strip()
+            placement_id = request.POST.get("placement_id", "").strip()
+            if placement_id:
+                placement = get_object_or_404(Placement, pk=placement_id)
+                placement.intern = intern
+                placement.organization = organization
+                placement.supervisor = supervisor
+                placement.required_hours = required_hours
+                placement.start_date = start_date
+                placement.position_title = position_title
+                status = request.POST.get("status", "")
+                if status in Placement.Status.values:
+                    placement.status = status
+                placement.save()
+                messages.success(request, "Placement was updated.")
+            else:
+                Placement.objects.create(
+                    intern=intern,
+                    organization=organization,
+                    supervisor=supervisor,
+                    required_hours=required_hours,
+                    start_date=start_date,
+                    position_title=position_title,
+                    status=Placement.Status.ACTIVE,
+                )
+                messages.success(request, "Placement was created.")
+            return redirect("placements")
+        except (User.DoesNotExist, Organization.DoesNotExist, InvalidOperation, ValueError):
+            messages.error(request, "Check the placement fields and try again.")
+
     qs = Placement.objects.select_related("intern", "organization", "supervisor")
     if request.user.is_supervisor:
         qs = qs.filter(supervisor=request.user)
     elif request.user.is_intern:
         qs = qs.filter(intern=request.user)
-    return render(request, "webportal/placements.html", {"placements": qs})
+    context = {
+        "placements": qs,
+        "interns": User.objects.filter(role=User.Role.INTERN, is_active=True),
+        "organizations": Organization.objects.filter(is_active=True),
+        "supervisors": User.objects.filter(role=User.Role.SUPERVISOR, is_active=True),
+    }
+    return render(request, "webportal/placements.html", context)
 
 
 @login_required
@@ -166,14 +267,24 @@ def reports(request):
                 "validated": p.validated_hours,
                 "remaining": p.remaining_hours,
                 "progress": p.progress_percent,
-                "missing_attendance": p.attendance_records.filter(
+                "pending_attendance": p.attendance_records.filter(
                     status=AttendanceRecord.Status.PENDING
+                ).count(),
+                "pending_accomplishments": p.accomplishments.filter(
+                    status=Accomplishment.Status.PENDING
                 ).count(),
                 "has_eval": hasattr(p, "evaluation"),
             }
         )
+    active = placements.filter(status=Placement.Status.ACTIVE)
+    gaps = missing_submission_gaps(active)[:100]
     return render(
         request,
         "webportal/reports.html",
-        {"rows": rows, "generated_at": timezone.now()},
+        {
+            "rows": rows,
+            "gaps": gaps,
+            "eval_count": sum(1 for row in rows if row["has_eval"]),
+            "generated_at": timezone.now(),
+        },
     )

@@ -32,3 +32,6 @@ Interactive docs: `/api/docs/`
 | GET | `/notifications/` | Owner | In-app notifications |
 | GET | `/dashboard/` | Auth | Summary counters |
 | GET | `/reports/progress/` | Auth | Hours/progress matrix |
+| GET | `/reports/missing-submissions/` | Auth | Weekday dates missing attendance and/or accomplishment |
+| GET | `/reports/attendance/` | Auth | Attendance status totals per placement |
+| GET | `/reports/evaluations/` | Auth | Evaluation completion / ratings |

@@ -1,34 +1,73 @@
 {% extends "base.html" %}
-{% block title %}Dashboard · OJT Monitoring{% endblock %}
+{% block title %}Dashboard · OJT Monitor{% endblock %}
 {% block content %}
-<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+<div class="page-header-breadcrumb">
   <div>
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Monitoring dashboard</h5>
-    <p class="text-textmuted mb-0 text-[0.8rem]">Internship placements, attendance, and validation status at a glance.</p>
+    <h5 class="page-title mb-0">Monitoring dashboard</h5>
+    <p class="page-lede mb-0">Internship placements, attendance, and validation status at a glance.</p>
   </div>
-  {% if user.is_coordinator %}
-  <a href="{% url 'reports' %}" class="ti-btn bg-primary text-white !mb-0">Full reports</a>
-  {% endif %}
+  <div class="page-actions">
+    <a href="{% url 'attendance_queue' %}" class="ti-btn ti-btn-ghost !mb-0">Attendance</a>
+    <a href="{% url 'accomplishments_queue' %}" class="ti-btn ti-btn-ghost !mb-0">Accomplishments</a>
+    {% if user.is_coordinator %}
+    <a href="{% url 'reports' %}" class="ti-btn bg-primary !mb-0">Full reports</a>
+    {% endif %}
+  </div>
 </div>
 
-<div class="grid grid-cols-12 gap-x-6">
-  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Placements</p><p class="stat-value">{{ placement_count }}</p></div></div>
+<div class="kpi-grid">
+  <a class="kpi-card kpi-card--primary kpi-card--link" href="{% url 'placements' %}">
+    <div class="kpi-top">
+      <p class="kpi-label">Placements</p>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-briefcase-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ placement_count }}</p>
+  </a>
+  <div class="kpi-card" style="--kpi-accent: var(--ojt-coral);">
+    <div class="kpi-top">
+      <p class="kpi-label">Active</p>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-checkbox-circle-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ active_count }}</p>
   </div>
-  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Active</p><p class="stat-value">{{ active_count }}</p></div></div>
-  </div>
-  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Pending attendance</p><p class="stat-value">{{ pending_attendance }}</p></div></div>
-  </div>
-  <div class="xxl:col-span-3 xl:col-span-3 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Pending reports</p><p class="stat-value">{{ pending_accomplishments }}</p></div></div>
+  <a class="kpi-card kpi-card--link" style="--kpi-accent: var(--ojt-warning);" href="{% url 'attendance_queue' %}">
+    <div class="kpi-top">
+      <p class="kpi-label">Pending attendance</p>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-time-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ pending_attendance }}</p>
+  </a>
+  <a class="kpi-card kpi-card--link" style="--kpi-accent: var(--ojt-info);" href="{% url 'accomplishments_queue' %}">
+    <div class="kpi-top">
+      <p class="kpi-label">Pending reports</p>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-file-list-3-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ pending_accomplishments }}</p>
+  </a>
+</div>
+
+{% if user.is_coordinator %}
+<div class="soft-banner">
+  <span class="soft-banner-icon" aria-hidden="true"><i class="ri-building-line"></i></span>
+  <div>
+    <p class="soft-banner-title">{{ org_count }} active partner organization{{ org_count|pluralize }}</p>
+    <p class="soft-banner-sub">{{ evaluations }} supervisor evaluation{{ evaluations|pluralize }} on file across scoped placements.</p>
   </div>
 </div>
+{% else %}
+<div class="soft-banner">
+  <span class="soft-banner-icon" aria-hidden="true"><i class="ri-pulse-line"></i></span>
+  <div>
+    <p class="soft-banner-title">Live monitoring</p>
+    <p class="soft-banner-sub">Only approved attendance hours count toward progress totals.</p>
+  </div>
+</div>
+{% endif %}
 
 <div class="box">
-  <div class="box-header !border-b">
+  <div class="box-header box-header-flex">
     <h4 class="box-title">Placement progress</h4>
+    <a href="{% url 'placements' %}" class="ti-btn ti-btn-ghost ti-btn-sm queue-action-btn !mb-0">View all</a>
   </div>
   <div class="box-body !p-0">
     <div class="table-responsive">
@@ -45,17 +84,35 @@
         <tbody>
           {% for p in progress_rows %}
           <tr>
-            <td><a href="{% url 'placement_detail' p.id %}">{{ p.intern.get_full_name|default:p.intern.username }}</a></td>
+            <td>
+              <a href="{% url 'placement_detail' p.id %}">
+                <strong>{{ p.intern.get_full_name|default:p.intern.username }}</strong>
+              </a>
+            </td>
             <td>{{ p.organization.name }}</td>
-            <td>{{ p.validated_hours }} / {{ p.required_hours }}</td>
-            <td style="min-width:160px">
+            <td>
+              <span class="meta-chip"><i class="ri-timer-line"></i> {{ p.validated_hours }} / {{ p.required_hours }}</span>
+            </td>
+            <td class="progress-cell">
               <div class="progress-track"><div class="progress-fill" style="width: {{ p.progress_percent }}%"></div></div>
-              <small class="text-textmuted">{{ p.progress_percent|floatformat:1 }}%</small>
+              <div class="progress-meta">
+                <span>{{ p.progress_percent|floatformat:1 }}%</span>
+                {% if p.pending_att %}
+                <span>{{ p.pending_att }} pending</span>
+                {% endif %}
+              </div>
             </td>
             <td>{% include "partials/_status.html" with code=p.status label=p.status %}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="5" class="text-textmuted">No placements yet.</td></tr>
+          <tr>
+            <td colspan="5" class="empty-cell">
+              <div class="empty-state">
+                <i class="ri-briefcase-line" aria-hidden="true"></i>
+                No placements yet.
+              </div>
+            </td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>

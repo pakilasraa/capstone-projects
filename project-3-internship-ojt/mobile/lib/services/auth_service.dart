@@ -22,6 +22,20 @@ class AuthService {
     return currentUser!;
   }
 
+  /// Public registration (`auth/register/`), then sign in with the new account.
+  Future<AppUser> register(Map<String, dynamic> body) async {
+    await _api.post('auth/register/', body: body, auth: false);
+    return login(body['username'] as String, body['password'] as String);
+  }
+
+  /// Updates the signed-in user's own profile (`PATCH auth/me/`).
+  Future<AppUser> updateProfile(Map<String, dynamic> body) async {
+    final data =
+        await _api.patch('auth/me/', body: body) as Map<String, dynamic>;
+    currentUser = AppUser.fromJson(data);
+    return currentUser!;
+  }
+
   Future<AppUser?> restoreSession() async {
     final token = await _api.accessToken;
     if (token == null || token.isEmpty) return null;

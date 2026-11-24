@@ -153,6 +153,10 @@ class AttendanceReviewSerializer(serializers.Serializer):
     review_notes = serializers.CharField(required=False, allow_blank=True)
 
 
+ALLOWED_ATTACHMENT_EXTENSIONS = {"pdf", "jpg", "jpeg", "png", "doc", "docx"}
+MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+
+
 class AccomplishmentSerializer(serializers.ModelSerializer):
     intern_name = serializers.CharField(
         source="placement.intern.get_full_name", read_only=True
@@ -181,6 +185,20 @@ class AccomplishmentSerializer(serializers.ModelSerializer):
             "reviewed_at",
             "created_at",
         )
+
+    def validate_attachment(self, value):
+        if value is None:
+            return value
+        name = getattr(value, "name", "") or ""
+        extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if extension not in ALLOWED_ATTACHMENT_EXTENSIONS:
+            raise serializers.ValidationError(
+                "Attachment must be a PDF, JPG, PNG, DOC, or DOCX file."
+            )
+        size = getattr(value, "size", None)
+        if size is not None and size > MAX_ATTACHMENT_BYTES:
+            raise serializers.ValidationError("Attachment must be 5 MB or smaller.")
+        return value
 
 
 class AccomplishmentReviewSerializer(serializers.Serializer):
@@ -248,3 +266,40 @@ class ProgressReportSerializer(serializers.Serializer):
     pending_accomplishments = serializers.IntegerField()
     status = serializers.CharField()
     has_evaluation = serializers.BooleanField()
+
+
+class MissingSubmissionSerializer(serializers.Serializer):
+    placement_id = serializers.IntegerField()
+    intern = serializers.CharField()
+    organization = serializers.CharField()
+    date = serializers.DateField()
+    missing_attendance = serializers.BooleanField()
+    missing_accomplishment = serializers.BooleanField()
+
+
+class AttendanceReportSerializer(serializers.Serializer):
+    placement_id = serializers.IntegerField()
+    intern = serializers.CharField()
+    organization = serializers.CharField()
+    total_records = serializers.IntegerField()
+    approved = serializers.IntegerField()
+    pending = serializers.IntegerField()
+    rejected = serializers.IntegerField()
+    validated_hours = serializers.DecimalField(max_digits=7, decimal_places=2)
+    required_hours = serializers.DecimalField(max_digits=7, decimal_places=2)
+    remaining_hours = serializers.DecimalField(max_digits=7, decimal_places=2)
+    progress_percent = serializers.FloatField()
+
+
+class EvaluationReportSerializer(serializers.Serializer):
+    placement_id = serializers.IntegerField()
+    intern = serializers.CharField()
+    organization = serializers.CharField()
+    has_evaluation = serializers.BooleanField()
+    overall_rating = serializers.DecimalField(
+        max_digits=3, decimal_places=2, allow_null=True
+    )
+    recommendation = serializers.CharField(allow_blank=True)
+    submitted_at = serializers.DateTimeField(allow_null=True)
+    progress_percent = serializers.FloatField()
+    status = serializers.CharField()

@@ -32,7 +32,8 @@ class AppUser {
       email: json['email'] as String? ?? '',
       firstName: json['first_name'] as String? ?? '',
       lastName: json['last_name'] as String? ?? '',
-      fullName: json['full_name'] as String? ?? json['username'] as String? ?? '',
+      fullName:
+          json['full_name'] as String? ?? json['username'] as String? ?? '',
       role: json['role'] as String? ?? 'intern',
       phone: json['phone'] as String? ?? '',
       studentId: json['student_id'] as String? ?? '',
