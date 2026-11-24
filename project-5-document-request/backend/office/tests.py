@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
-from catalog.models import DocumentType
+from catalog.models import DocumentRequirement, DocumentType
 from docrequests.models import DocumentRequest
 from docrequests.workflow import submit_request
 
@@ -95,6 +95,68 @@ class OfficeWebsiteTests(TestCase):
         self.assertEqual(self.staff.first_name, "Records")
         self.assertEqual(self.staff.last_name, "Staff")
 
+    def test_administrator_can_search_and_filter_people(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("office:people"), {"q": "records", "role": "records_personnel"})
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "records")
+        usernames = [user.username for user in page.context["users"]]
+        self.assertIn(self.staff.username, usernames)
+        self.assertNotIn(self.student.username, usernames)
+        self.assertContains(page, "Total people")
+
+    def test_administrator_can_create_staff_and_student_from_modal(self):
+        self.client.force_login(self.admin)
+        staff_created = self.client.post(
+            reverse("office:people"),
+            {
+                "action": "create",
+                "first_name": "New",
+                "last_name": "Clerk",
+                "username": "new.clerk",
+                "email": "clerk@example.com",
+                "password": PASSWORD,
+                "password_confirm": PASSWORD,
+                "role": User.Role.RECORDS_PERSONNEL,
+                "is_active": "on",
+            },
+        )
+        self.assertRedirects(staff_created, reverse("office:people"))
+        self.assertTrue(User.objects.filter(username="new.clerk", role=User.Role.RECORDS_PERSONNEL).exists())
+
+        student_created = self.client.post(
+            reverse("office:people"),
+            {
+                "action": "create",
+                "first_name": "Pat",
+                "last_name": "Lee",
+                "username": "pat.lee",
+                "password": PASSWORD,
+                "password_confirm": PASSWORD,
+                "role": User.Role.STUDENT,
+                "is_active": "on",
+                "student_number": "2026-99999",
+                "program": "BSIT",
+                "year_level": "3",
+                "contact_number": "09171234567",
+            },
+        )
+        self.assertRedirects(student_created, reverse("office:people"))
+        created = User.objects.get(username="pat.lee")
+        self.assertTrue(created.is_student)
+        self.assertEqual(created.student_profile.student_number, "2026-99999")
+
+    def test_administrator_cannot_deactivate_last_admin(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("office:people"),
+            {"action": "deactivate", "user_id": self.admin.pk},
+            follow=True,
+        )
+        self.assertContains(response, "cannot deactivate your own account")
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
     def test_administrator_can_delete_an_unused_account(self):
         extra = make_user("temp.staff", User.Role.RECORDS_PERSONNEL)
         self.client.force_login(self.admin)
@@ -123,3 +185,116 @@ class OfficeWebsiteTests(TestCase):
         )
         self.assertContains(response, "cannot be deleted")
         self.assertTrue(User.objects.filter(pk=self.student.pk).exists())
+
+    def test_administrator_can_manage_catalog_from_modals(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("office:catalog"))
+        self.assertContains(page, "Add document type")
+        self.assertContains(page, "Requirements")
+
+        created = self.client.post(
+            reverse("office:catalog"),
+            {
+                "action": "create_type",
+                "code": "clr",
+                "name": "Clearance certificate",
+                "description": "Campus clearance",
+                "guidelines": "Bring a valid school ID.",
+                "is_active": "on",
+            },
+        )
+        self.assertRedirects(created, reverse("office:catalog"))
+        document_type = DocumentType.objects.get(code="CLR")
+        self.assertEqual(document_type.name, "Clearance certificate")
+
+        updated = self.client.post(
+            reverse("office:catalog"),
+            {
+                "action": "update_type",
+                "document_type_id": document_type.pk,
+                "code": "clr",
+                "name": "Clearance certificate",
+                "description": "Updated description",
+                "guidelines": "Bring a valid school ID.",
+                "is_active": "on",
+            },
+        )
+        self.assertRedirects(updated, reverse("office:catalog"))
+        document_type.refresh_from_db()
+        self.assertEqual(document_type.description, "Updated description")
+
+        added = self.client.post(
+            reverse("office:catalog"),
+            {
+                "action": "create_requirement",
+                "document_type_id": document_type.pk,
+                "description": "School ID",
+                "is_mandatory": "on",
+                "is_active": "on",
+            },
+        )
+        self.assertRedirects(
+            added,
+            f"{reverse('office:catalog')}?manage={document_type.pk}&modal=manage",
+        )
+        requirement = DocumentRequirement.objects.get(
+            document_type=document_type,
+            description="School ID",
+        )
+        self.assertTrue(requirement.is_mandatory)
+        self.assertTrue(requirement.is_active)
+
+        second = self.client.post(
+            reverse("office:catalog"),
+            {
+                "action": "create_requirement",
+                "document_type_id": document_type.pk,
+                "description": "Authorization letter",
+                "is_active": "on",
+            },
+        )
+        self.assertEqual(second.status_code, 302)
+        other = DocumentRequirement.objects.get(
+            document_type=document_type,
+            description="Authorization letter",
+        )
+        self.assertFalse(other.is_mandatory)
+
+        moved = self.client.post(
+            reverse("office:catalog"),
+            {
+                "action": "move_requirement",
+                "requirement_id": other.pk,
+                "direction": "up",
+            },
+        )
+        self.assertEqual(moved.status_code, 302)
+        requirement.refresh_from_db()
+        other.refresh_from_db()
+        self.assertLess(other.sort_order, requirement.sort_order)
+
+        deactivated = self.client.post(
+            reverse("office:catalog"),
+            {
+                "action": "deactivate_requirement",
+                "requirement_id": other.pk,
+            },
+        )
+        self.assertEqual(deactivated.status_code, 302)
+        other.refresh_from_db()
+        self.assertFalse(other.is_active)
+
+    def test_records_staff_cannot_change_the_catalog(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("office:catalog"),
+            {
+                "action": "create_type",
+                "code": "xyz",
+                "name": "Should fail",
+                "guidelines": "No",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "Only an administrator")
+        self.assertFalse(DocumentType.objects.filter(code="XYZ").exists())

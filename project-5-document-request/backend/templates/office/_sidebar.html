@@ -1,17 +1,17 @@
 <aside class="app-sidebar" id="sidebar">
   <div class="main-sidebar-header">
     <a href="{% url 'office:dashboard' %}" class="header-logo">
-      <span class="brand-full">Document Request</span>
-      <span class="brand-mark">DR</span>
+      <span class="brand-full">Records Office</span>
+      <span class="brand-mark">RO</span>
     </a>
   </div>
   <div class="main-sidebar" id="sidebar-scroll">
-      <nav class="main-menu-container nav nav-pills flex-column sub-open" aria-label="Office">
+    <nav class="main-menu-container nav nav-pills flex-column sub-open" aria-label="Office">
       <div class="slide-left" id="slide-left" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" fill="#7b8191" width="24" height="24" viewBox="0 0 24 24"><path d="M13.293 6.293 7.586 12l5.707 5.707 1.414-1.414L10.414 12l4.293-4.293z"></path></svg>
       </div>
       <ul class="main-menu">
-        <li class="slide__category"><span class="category-name">Records office</span></li>
+        <li class="slide__category"><span class="category-name">Menu</span></li>
         <li class="slide">
           <a class="side-menu__item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'office:dashboard' %}">
             <i class="side-menu__icon ri-dashboard-3-line"></i>
@@ -21,13 +21,13 @@
         <li class="slide">
           <a class="side-menu__item {% if request.resolver_match.url_name == 'requests' or request.resolver_match.url_name == 'request_detail' %}active{% endif %}" href="{% url 'office:requests' %}">
             <i class="side-menu__icon ri-file-list-3-line"></i>
-            <span class="side-menu__label">Document requests</span>
+            <span class="side-menu__label">Requests</span>
           </a>
         </li>
         <li class="slide">
           <a class="side-menu__item {% if request.resolver_match.url_name == 'catalog' %}active{% endif %}" href="{% url 'office:catalog' %}">
             <i class="side-menu__icon ri-book-2-line"></i>
-            <span class="side-menu__label">Document catalog</span>
+            <span class="side-menu__label">Catalog</span>
           </a>
         </li>
         {% if request.user.is_administrator %}
@@ -43,5 +43,26 @@
         <svg xmlns="http://www.w3.org/2000/svg" fill="#7b8191" width="24" height="24" viewBox="0 0 24 24"><path d="M10.707 17.707 16.414 12l-5.707-5.707-1.414 1.414L13.586 12l-4.293 4.293z"></path></svg>
       </div>
     </nav>
+  </div>
+  <div class="sidebar-account">
+    <div class="sidebar-account__meta">
+      <p class="sidebar-account__label">Signed in as</p>
+      <p class="sidebar-account__name" title="{{ request.user.get_full_name|default:request.user.username }}">
+        {% if request.user.get_full_name %}
+          {{ request.user.get_full_name }}
+        {% else %}
+          {{ request.user.username }}
+        {% endif %}
+      </p>
+      <p class="sidebar-account__username">@{{ request.user.username }}</p>
+      <p class="sidebar-account__role">{{ request.user.get_role_display }}</p>
+    </div>
+    <form class="sidebar-account__logout" method="post" action="{% url 'office:logout' %}">
+      {% csrf_token %}
+      <button class="sidebar-logout-btn" type="submit">
+        <i class="ri-logout-box-r-line" aria-hidden="true"></i>
+        <span>Log out</span>
+      </button>
+    </form>
   </div>
 </aside>

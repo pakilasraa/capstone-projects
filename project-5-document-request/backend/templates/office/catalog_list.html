@@ -1,72 +1,362 @@
 {% extends "office/base.html" %}
+{% load static %}
 {% block title %}Catalog · Records office{% endblock %}
 {% block content %}
-<div class="my-6">
-  <h5 class="page-title text-[1.3125rem] font-medium mb-1">Document catalog</h5>
-  <p class="text-textmuted mb-0">These are the documents students may request. This list does not change official academic records.</p>
-</div>
-{% if request.user.is_administrator %}
-<div class="box">
-  <div class="box-header !border-b"><h4 class="box-title">Add a document type</h4></div>
-  <div class="box-body">
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="type">
-      <div class="grid grid-cols-12 gap-x-4">
-        {% for field in form %}
-          <div class="md:col-span-6 col-span-12 field">
-            {% if field.field.widget.input_type == "checkbox" %}
-              <label class="form-check flex items-center gap-2" for="{{ field.id_for_label }}">{{ field }} <span>{{ field.label }}</span></label>
-            {% else %}
-              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-              {{ field }}
-            {% endif %}
-            {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-          </div>
-        {% endfor %}
-      </div>
-      <button class="ti-btn bg-primary text-white" type="submit">Save document type</button>
-    </form>
+<div class="page-header-breadcrumb flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <h5 class="page-title mb-0">Document catalog</h5>
+    <p class="page-lede">Document types students may request, and the supporting files each type requires.</p>
   </div>
+  {% if request.user.is_administrator %}
+  <button type="button" class="ti-btn bg-primary text-white" data-office-open="add-type">
+    <i class="ri-add-line" aria-hidden="true"></i>
+    Add document type
+  </button>
+  {% endif %}
+</div>
+
+{% if not document_types %}
+<div class="box">
+  <div class="box-body catalog-empty">
+    <p class="mb-1">No document types yet.</p>
+    <p class="text-textmuted text-[13px] mb-0">Add the first type to start accepting student requests.</p>
+  </div>
+</div>
+{% else %}
+<div class="catalog-grid">
+  {% for document_type in document_types %}
+  <article class="box catalog-card">
+    <div class="box-header !border-b catalog-card__head">
+      <div class="min-w-0">
+        <div class="catalog-card__code">{{ document_type.code }}</div>
+        <h4 class="box-title mb-0 catalog-card__name">{{ document_type.name }}</h4>
+      </div>
+      {% if document_type.is_active %}
+        {% include "office/_status.html" with code="active" label="Active" %}
+      {% else %}
+        {% include "office/_status.html" with code="inactive" label="Inactive" %}
+      {% endif %}
+    </div>
+    <div class="box-body catalog-card__body">
+      {% if document_type.description %}
+        <p class="catalog-card__desc">{{ document_type.description }}</p>
+      {% else %}
+        <p class="catalog-card__desc catalog-card__desc--muted">No description</p>
+      {% endif %}
+      <div class="catalog-card__meta">
+        <span>
+          <strong>{{ document_type.requirements.all|length }}</strong>
+          supporting requirement{{ document_type.requirements.all|length|pluralize }}
+        </span>
+      </div>
+      <div class="catalog-card__actions">
+        <button type="button" class="ti-btn ti-btn-outline-primary" data-office-open="view-{{ document_type.pk }}" title="View details">
+          <i class="ri-eye-line" aria-hidden="true"></i>
+          <span>View</span>
+        </button>
+        {% if request.user.is_administrator %}
+        <button type="button" class="ti-btn ti-btn-outline-primary" data-office-open="edit-type-{{ document_type.pk }}" title="Edit">
+          <i class="ri-pencil-line" aria-hidden="true"></i>
+          <span>Edit</span>
+        </button>
+        <button type="button" class="ti-btn ti-btn-outline-primary" data-office-open="manage-{{ document_type.pk }}" title="Manage requirements">
+          <i class="ri-list-check-3" aria-hidden="true"></i>
+          <span>Requirements</span>
+        </button>
+        <form method="post" class="inline-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="toggle_type">
+          <input type="hidden" name="document_type_id" value="{{ document_type.pk }}">
+          <button class="ti-btn ti-btn-outline-primary" type="submit" title="{% if document_type.is_active %}Deactivate{% else %}Activate{% endif %}">
+            <i class="ri-{% if document_type.is_active %}toggle-fill{% else %}toggle-line{% endif %}" aria-hidden="true"></i>
+            <span>{% if document_type.is_active %}Deactivate{% else %}Activate{% endif %}</span>
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
 </div>
 {% endif %}
+
+{% if request.user.is_administrator %}
+<dialog class="office-modal" id="modal-add-type" {% if open_modal == "add-type" %}data-open="1"{% endif %}>
+  <form method="post" class="office-modal__panel" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_type">
+    <header class="office-modal__header">
+      <h3 class="office-modal__title">Add document type</h3>
+      <button type="button" class="office-modal__close" data-office-close aria-label="Close">&times;</button>
+    </header>
+    <div class="office-modal__body">
+      {% include "office/_catalog_type_fields.html" with form=add_form %}
+    </div>
+    <footer class="office-modal__footer">
+      <button type="button" class="ti-btn ti-btn-outline-primary" data-office-close>Cancel</button>
+      <button type="submit" class="ti-btn bg-primary text-white">Save document type</button>
+    </footer>
+  </form>
+</dialog>
+{% endif %}
+
 {% for document_type in document_types %}
-<div class="box">
-  <div class="box-header !border-b flex justify-between items-start">
-    <h4 class="box-title mb-0">{{ document_type.code }} — {{ document_type.name }}</h4>
-    {% if document_type.is_active %}
-      {% include "office/_status.html" with code="active" label="Active" %}
-    {% else %}
-      {% include "office/_status.html" with code="inactive" label="Inactive" %}
-    {% endif %}
+<dialog class="office-modal" id="modal-view-{{ document_type.pk }}" {% if open_modal == "view" and view_instance and view_instance.pk == document_type.pk %}data-open="1"{% endif %}>
+  <div class="office-modal__panel">
+    <header class="office-modal__header">
+      <h3 class="office-modal__title">{{ document_type.code }} · {{ document_type.name }}</h3>
+      <button type="button" class="office-modal__close" data-office-close aria-label="Close">&times;</button>
+    </header>
+    <div class="office-modal__body">
+      <dl class="catalog-facts">
+        <div>
+          <dt>Status</dt>
+          <dd>{% if document_type.is_active %}Active{% else %}Inactive{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Description</dt>
+          <dd>{% if document_type.description %}{{ document_type.description }}{% else %}—{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Guidelines</dt>
+          <dd>{{ document_type.guidelines }}</dd>
+        </div>
+      </dl>
+      <h4 class="catalog-subtitle">Supporting requirements</h4>
+      <ul class="catalog-req-list">
+        {% for requirement in document_type.requirements.all %}
+        <li>
+          <span class="catalog-req-list__name">{{ requirement.description }}</span>
+          <span class="status {% if requirement.is_mandatory %}status-under_verification{% else %}status-submitted{% endif %}">
+            {% if requirement.is_mandatory %}Required{% else %}Optional{% endif %}
+          </span>
+          {% if not requirement.is_active %}
+          <span class="status status-inactive">Inactive</span>
+          {% endif %}
+        </li>
+        {% empty %}
+        <li class="text-textmuted">No requirements listed.</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <footer class="office-modal__footer">
+      <button type="button" class="ti-btn ti-btn-outline-primary" data-office-close>Close</button>
+    </footer>
   </div>
-  <div class="box-body">
-    {% if document_type.description %}<p>{{ document_type.description }}</p>{% endif %}
-    <p><strong>Guidelines.</strong> {{ document_type.guidelines }}</p>
-    <ul class="mb-3">
-      {% for requirement in document_type.requirements.all %}
-        <li>{{ requirement.description }}{% if requirement.is_mandatory %} (required){% endif %}</li>
-      {% empty %}
-        <li>No requirements listed.</li>
-      {% endfor %}
-    </ul>
-    {% if request.user.is_administrator %}
-    <form class="flex flex-wrap gap-3 items-end" method="post">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="requirement">
-      <input type="hidden" name="document_type" value="{{ document_type.pk }}">
-      <div class="grow min-w-[220px]">
-        <label class="form-label" for="id_description_{{ document_type.pk }}">Add a requirement</label>
-        <input class="form-control" id="id_description_{{ document_type.pk }}" name="description" maxlength="255" required>
+</dialog>
+
+{% if request.user.is_administrator %}
+<dialog class="office-modal" id="modal-edit-type-{{ document_type.pk }}" {% if open_modal == "edit-type" and edit_instance and edit_instance.pk == document_type.pk %}data-open="1"{% endif %}>
+  <form method="post" class="office-modal__panel" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update_type">
+    <input type="hidden" name="document_type_id" value="{{ document_type.pk }}">
+    <header class="office-modal__header">
+      <h3 class="office-modal__title">Edit document type</h3>
+      <button type="button" class="office-modal__close" data-office-close aria-label="Close">&times;</button>
+    </header>
+    <div class="office-modal__body">
+      {% if open_modal == "edit-type" and edit_instance and edit_instance.pk == document_type.pk and edit_form %}
+        {% include "office/_catalog_type_fields.html" with form=edit_form %}
+      {% else %}
+        {% include "office/_catalog_type_fields.html" with form=None document_type=document_type %}
+      {% endif %}
+    </div>
+    <footer class="office-modal__footer">
+      <button type="button" class="ti-btn ti-btn-outline-primary" data-office-close>Cancel</button>
+      <button type="submit" class="ti-btn bg-primary text-white">Save changes</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="office-modal office-modal--wide" id="modal-manage-{{ document_type.pk }}" {% if open_modal == "manage" and manage_instance and manage_instance.pk == document_type.pk %}data-open="1"{% endif %}>
+  <div class="office-modal__panel">
+    <header class="office-modal__header">
+      <div>
+        <h3 class="office-modal__title">Manage supporting requirements</h3>
+        <p class="office-modal__subtitle">{{ document_type.code }} — {{ document_type.name }}</p>
       </div>
-      <label class="form-check flex items-center gap-2 mb-2">
-        <input class="form-check-input" type="checkbox" name="is_mandatory" id="mandatory_{{ document_type.pk }}" checked>
-        Required
-      </label>
-      <button class="ti-btn ti-btn-outline-primary" type="submit">Add</button>
-    </form>
-    {% endif %}
+      <button type="button" class="office-modal__close" data-office-close aria-label="Close">&times;</button>
+    </header>
+    <div class="office-modal__body">
+      <div class="catalog-req-table-wrap">
+        <table class="office-table catalog-req-table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Requirement</th>
+              <th>Rule</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for requirement in document_type.requirements.all %}
+            <tr>
+              <td>
+                <div class="order-controls">
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="move_requirement">
+                    <input type="hidden" name="requirement_id" value="{{ requirement.pk }}">
+                    <input type="hidden" name="direction" value="up">
+                    <button class="icon-btn" type="submit" title="Move up" {% if forloop.first %}disabled{% endif %}>
+                      <i class="ri-arrow-up-s-line" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="move_requirement">
+                    <input type="hidden" name="requirement_id" value="{{ requirement.pk }}">
+                    <input type="hidden" name="direction" value="down">
+                    <button class="icon-btn" type="submit" title="Move down" {% if forloop.last %}disabled{% endif %}>
+                      <i class="ri-arrow-down-s-line" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+              <td><div class="cell-mono">{{ requirement.description }}</div></td>
+              <td>
+                {% if requirement.is_mandatory %}
+                  <span class="status status-under_verification">Required</span>
+                {% else %}
+                  <span class="status status-submitted">Optional</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if requirement.is_active %}
+                  <span class="status status-active">Active</span>
+                {% else %}
+                  <span class="status status-inactive">Inactive</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="row-actions">
+                  <button type="button" class="ti-btn ti-btn-outline-primary" data-office-open="edit-req-{{ requirement.pk }}">Edit</button>
+                  {% if requirement.is_active %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="deactivate_requirement">
+                    <input type="hidden" name="requirement_id" value="{{ requirement.pk }}">
+                    <button class="ti-btn ti-btn-outline-primary" type="submit">Deactivate</button>
+                  </form>
+                  {% else %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="activate_requirement">
+                    <input type="hidden" name="requirement_id" value="{{ requirement.pk }}">
+                    <button class="ti-btn ti-btn-outline-primary" type="submit">Activate</button>
+                  </form>
+                  {% endif %}
+                  <form method="post" onsubmit="return confirm('Delete “{{ requirement.description|escapejs }}”? If it is used on existing requests, it will be deactivated instead.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_requirement">
+                    <input type="hidden" name="requirement_id" value="{{ requirement.pk }}">
+                    <button class="ti-btn ti-btn-outline-danger" type="submit">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-textmuted">No requirements yet. Add the first one below.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="catalog-add-req">
+        <h4 class="catalog-subtitle">Add requirement</h4>
+        <form method="post" class="catalog-add-req__form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_requirement">
+          <input type="hidden" name="document_type_id" value="{{ document_type.pk }}">
+          <div class="grid grid-cols-12 gap-x-4">
+            <div class="md:col-span-6 col-span-12 field">
+              <label class="form-label" for="req_desc_{{ document_type.pk }}">Requirement name</label>
+              <input class="form-control" id="req_desc_{{ document_type.pk }}" name="description" maxlength="255" required
+                {% if open_modal == "manage" and manage_instance and manage_instance.pk == document_type.pk and requirement_form.is_bound and not edit_requirement %}value="{{ requirement_form.description.value|default_if_none:'' }}"{% endif %}>
+              {% if open_modal == "manage" and manage_instance and manage_instance.pk == document_type.pk %}
+                {% for error in requirement_form.description.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+              {% endif %}
+            </div>
+            <div class="md:col-span-3 col-span-6 field">
+              <label class="form-check flex items-center gap-2 mt-4" for="req_mand_{{ document_type.pk }}">
+                <input class="form-check-input" type="checkbox" name="is_mandatory" id="req_mand_{{ document_type.pk }}" checked>
+                <span>Required</span>
+              </label>
+            </div>
+            <div class="md:col-span-3 col-span-6 field">
+              <label class="form-check flex items-center gap-2 mt-4" for="req_active_{{ document_type.pk }}">
+                <input class="form-check-input" type="checkbox" name="is_active" id="req_active_{{ document_type.pk }}" checked>
+                <span>Active</span>
+              </label>
+            </div>
+          </div>
+          <p class="catalog-hint">Allowed file types and size limits are system-wide (PDF, Word, JPEG/PNG).</p>
+          <button class="ti-btn bg-primary text-white" type="submit">Save requirement</button>
+        </form>
+      </div>
+    </div>
+    <footer class="office-modal__footer">
+      <button type="button" class="ti-btn ti-btn-outline-primary" data-office-close>Done</button>
+    </footer>
   </div>
-</div>
+</dialog>
+
+{% for requirement in document_type.requirements.all %}
+<dialog class="office-modal" id="modal-edit-req-{{ requirement.pk }}" {% if open_modal == "edit-req" and edit_requirement and edit_requirement.pk == requirement.pk %}data-open="1"{% endif %}>
+  <form method="post" class="office-modal__panel">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update_requirement">
+    <input type="hidden" name="requirement_id" value="{{ requirement.pk }}">
+    <header class="office-modal__header">
+      <h3 class="office-modal__title">Edit requirement</h3>
+      <button type="button" class="office-modal__close" data-office-close aria-label="Close">&times;</button>
+    </header>
+    <div class="office-modal__body">
+      {% if open_modal == "edit-req" and edit_requirement and edit_requirement.pk == requirement.pk and requirement_form.is_bound %}
+        <div class="field">
+          <label class="form-label" for="{{ requirement_form.description.id_for_label }}">Requirement name</label>
+          {{ requirement_form.description }}
+          {% for error in requirement_form.description.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="flex flex-wrap gap-4 mt-3">
+          <label class="form-check flex items-center gap-2">
+            {{ requirement_form.is_mandatory }} <span>Required</span>
+          </label>
+          <label class="form-check flex items-center gap-2">
+            {{ requirement_form.is_active }} <span>Active</span>
+          </label>
+        </div>
+      {% else %}
+      <div class="field">
+        <label class="form-label" for="edit_req_desc_{{ requirement.pk }}">Requirement name</label>
+        <input class="form-control" id="edit_req_desc_{{ requirement.pk }}" name="description" maxlength="255" value="{{ requirement.description }}" required>
+      </div>
+      <div class="flex flex-wrap gap-4 mt-3">
+        <label class="form-check flex items-center gap-2">
+          <input class="form-check-input" type="checkbox" name="is_mandatory" {% if requirement.is_mandatory %}checked{% endif %}>
+          <span>Required</span>
+        </label>
+        <label class="form-check flex items-center gap-2">
+          <input class="form-check-input" type="checkbox" name="is_active" {% if requirement.is_active %}checked{% endif %}>
+          <span>Active</span>
+        </label>
+      </div>
+      {% endif %}
+      <p class="catalog-hint">Deactivate instead of deleting when this requirement appears on existing requests.</p>
+    </div>
+    <footer class="office-modal__footer">
+      <button type="button" class="ti-btn ti-btn-outline-primary" data-office-close>Cancel</button>
+      <button type="submit" class="ti-btn bg-primary text-white">Save requirement</button>
+    </footer>
+  </form>
+</dialog>
 {% endfor %}
+{% endif %}
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'office/catalog.js' %}"></script>
 {% endblock %}

@@ -5,10 +5,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Records office{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'valex/css/style.css' %}">
   <link rel="stylesheet" href="{% static 'valex/libs/simplebar/simplebar.min.css' %}">
   <link rel="stylesheet" href="{% static 'office/valex-navy.css' %}">
   <script src="{% static 'valex/js/main.js' %}"></script>
+  <style>
+    body, .app-sidebar, .app-header, .main-content {
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    }
+  </style>
 </head>
 <body>
   {% if request.user.is_authenticated and not request.user.is_student %}

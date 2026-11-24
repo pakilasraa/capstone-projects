@@ -61,6 +61,30 @@ class ApiClient {
     await _send(() => _http.post(_uri('/api/auth/logout/'), headers: _headers));
   }
 
+  Future<AppUser> me() async {
+    final body = await _send(() => _http.get(_uri('/api/auth/me/'), headers: _headers));
+    return AppUser.fromJson(_asMap(body));
+  }
+
+  Future<AppUser> uploadProfilePhoto({
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('/api/auth/me/'));
+    request.headers.addAll(_headers);
+    request.files.add(http.MultipartFile.fromBytes('photo', bytes, filename: filename));
+    final body = await _send(() async {
+      final streamed = await _http.send(request);
+      return http.Response.fromStream(streamed);
+    });
+    return AppUser.fromJson(_asMap(body));
+  }
+
+  Future<AppUser> removeProfilePhoto() async {
+    final body = await _send(() => _http.delete(_uri('/api/auth/me/'), headers: _headers));
+    return AppUser.fromJson(_asMap(body));
+  }
+
   Future<List<DocumentType>> documentTypes() async {
     final rows = await _getAll('/api/catalog/document-types/');
     return rows.map(DocumentType.fromJson).toList();
@@ -99,14 +123,48 @@ class ApiClient {
     required int requestId,
     required List<int> bytes,
     required String filename,
+    int? requirementId,
   }) async {
     final request = http.MultipartRequest('POST', _uri('/api/requests/$requestId/attachments/'));
+    request.headers.addAll(_headers);
+    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    if (requirementId != null) {
+      request.fields['requirement'] = '$requirementId';
+    }
+    await _send(() async {
+      final streamed = await _http.send(request);
+      return http.Response.fromStream(streamed);
+    });
+  }
+
+  Future<void> replaceAttachment({
+    required int requestId,
+    required int attachmentId,
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      _uri('/api/requests/$requestId/attachments/$attachmentId/replace/'),
+    );
     request.headers.addAll(_headers);
     request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
     await _send(() async {
       final streamed = await _http.send(request);
       return http.Response.fromStream(streamed);
     });
+  }
+
+  Future<void> removeAttachment({
+    required int requestId,
+    required int attachmentId,
+  }) async {
+    await _send(
+      () => _http.post(
+        _uri('/api/requests/$requestId/attachments/$attachmentId/remove/'),
+        headers: _headers,
+      ),
+    );
   }
 
   Future<DocumentRequestDetail> changeStatus({
@@ -119,6 +177,31 @@ class ApiClient {
         _uri('/api/requests/$requestId/status/'),
         headers: {..._headers, 'Content-Type': 'application/json'},
         body: jsonEncode({'status': status, 'notes': notes}),
+      ),
+    );
+    return DocumentRequestDetail.fromJson(_asMap(body));
+  }
+
+  Future<List<StaffMember>> staffMembers() async {
+    final body = await _send(() => _http.get(_uri('/api/auth/staff/'), headers: _headers));
+    if (body is! List) {
+      throw ApiException('Unexpected staff list response.');
+    }
+    return body
+        .whereType<Map>()
+        .map((row) => StaffMember.fromJson(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+
+  Future<DocumentRequestDetail> assignRequest({
+    required int requestId,
+    required int assigneeId,
+  }) async {
+    final body = await _send(
+      () => _http.post(
+        _uri('/api/requests/$requestId/assign/'),
+        headers: {..._headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({'assignee': assigneeId}),
       ),
     );
     return DocumentRequestDetail.fromJson(_asMap(body));
@@ -160,6 +243,12 @@ class ApiClient {
   Future<void> markRead(int notificationId) async {
     await _send(
       () => _http.post(_uri('/api/notifications/$notificationId/read/'), headers: _headers),
+    );
+  }
+
+  Future<void> markAllRead() async {
+    await _send(
+      () => _http.post(_uri('/api/notifications/read-all/'), headers: _headers),
     );
   }
 

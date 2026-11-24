@@ -33,26 +33,26 @@ class _DocumentRequestAppState extends State<DocumentRequestApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Document Request',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      home: ListenableBuilder(
-        listenable: _session,
-        builder: (context, _) {
-          if (!_session.ready) {
-            return const Scaffold(body: Center(child: CircularProgressIndicator()));
-          }
-          final user = _session.user;
-          if (user == null) {
-            return LoginScreen(session: _session);
-          }
-          if (!user.isStudent && !user.canProcessRequests) {
-            return _UnsupportedAccount(session: _session);
-          }
-          return RequestListScreen(session: _session);
-        },
-      ),
+    return ListenableBuilder(
+      listenable: _session,
+      builder: (context, _) {
+        // Rebuild the whole navigator when auth changes so pushed screens
+        // (Profile, detail, etc.) cannot stay on top of the login page.
+        final authKey = _session.user == null ? 'signed-out' : 'signed-in-${_session.user!.id}';
+        return MaterialApp(
+          key: ValueKey(authKey),
+          title: 'Document Request',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          home: !_session.ready
+              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+              : _session.user == null
+                  ? LoginScreen(session: _session)
+                  : (!_session.user!.isStudent && !_session.user!.canProcessRequests)
+                      ? _UnsupportedAccount(session: _session)
+                      : RequestListScreen(session: _session),
+        );
+      },
     );
   }
 }

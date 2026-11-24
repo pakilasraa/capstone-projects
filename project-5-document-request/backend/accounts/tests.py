@@ -1,8 +1,16 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
 from accounts.models import StudentProfile, User
 
 PASSWORD = "Request-pass-123"
+
+# Minimal valid 1x1 PNG.
+_PNG_BYTES = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
+    b"\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+)
 
 
 class AuthenticationApiTests(APITestCase):
@@ -89,6 +97,25 @@ class AuthenticationApiTests(APITestCase):
         allowed = self.client.get("/api/auth/staff/")
         self.assertEqual(allowed.status_code, 200)
         self.assertTrue(any(person["username"] == "office2" for person in allowed.data))
+
+    def test_student_can_upload_and_remove_profile_photo(self):
+        registered = self._register("ana", "2026-0001")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {registered.data['token']}")
+        upload = self.client.post(
+            "/api/auth/me/",
+            {"photo": SimpleUploadedFile("avatar.png", _PNG_BYTES, content_type="image/png")},
+            format="multipart",
+        )
+        self.assertEqual(upload.status_code, 200, upload.data)
+        self.assertTrue(upload.data["photo_url"])
+        user = User.objects.get(username="ana")
+        self.assertTrue(bool(user.avatar))
+
+        removed = self.client.delete("/api/auth/me/")
+        self.assertEqual(removed.status_code, 200, removed.data)
+        self.assertIsNone(removed.data["photo_url"])
+        user.refresh_from_db()
+        self.assertFalse(bool(user.avatar))
 
     def _register(self, username, student_number):
         return self.client.post(

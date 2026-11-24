@@ -17,6 +17,7 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late Future<List<AppNotification>> _items;
+  bool _markingAll = false;
 
   @override
   void initState() {
@@ -24,10 +25,108 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _items = widget.session.client().notifications();
   }
 
+  Future<void> _reload() async {
+    final next = widget.session.client().notifications();
+    setState(() {
+      _items = next;
+    });
+    await next;
+  }
+
+  Future<void> _markAllRead(List<AppNotification> items) async {
+    if (_markingAll || items.every((item) => item.isRead)) {
+      return;
+    }
+    setState(() {
+      _markingAll = true;
+    });
+    try {
+      await widget.session.client().markAllRead();
+      await _reload();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _markingAll = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _openNotification(AppNotification item) async {
+    if (!item.isRead) {
+      try {
+        await widget.session.client().markRead(item.id);
+      } on ApiException {
+        // Opening the request still works if marking it read fails.
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    if (item.requestId == null) {
+      await _reload();
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RequestDetailScreen(
+          session: widget.session,
+          requestId: item.requestId!,
+        ),
+      ),
+    );
+    if (mounted) {
+      await _reload();
+    }
+  }
+
+  Map<String, List<AppNotification>> _group(List<AppNotification> items) {
+    final groups = <String, List<AppNotification>>{
+      'Today': <AppNotification>[],
+      'Yesterday': <AppNotification>[],
+      'Earlier': <AppNotification>[],
+    };
+    for (final item in items) {
+      groups[notificationGroupLabel(item.createdAt)]!.add(item);
+    }
+    return {
+      for (final entry in groups.entries)
+        if (entry.value.isNotEmpty) entry.key: entry.value,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Messages')),
+      appBar: AppBar(
+        title: const Text('Messages'),
+        actions: [
+          FutureBuilder<List<AppNotification>>(
+            future: _items,
+            builder: (context, snapshot) {
+              final items = snapshot.data ?? const <AppNotification>[];
+              final hasUnread = items.any((item) => !item.isRead);
+              if (!hasUnread) {
+                return const SizedBox.shrink();
+              }
+              return TextButton(
+                onPressed: _markingAll ? null : () => _markAllRead(items),
+                child: _markingAll
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Mark all read'),
+              );
+            },
+          ),
+        ],
+      ),
       body: FutureBuilder<List<AppNotification>>(
         future: _items,
         builder: (context, snapshot) {
@@ -44,17 +143,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(message, textAlign: TextAlign.center),
+                    Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
                     const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () {
-                        final next = widget.session.client().notifications();
-                        setState(() {
-                          _items = next;
-                        });
-                      },
-                      child: const Text('Retry'),
-                    ),
+                    FilledButton(onPressed: _reload, child: const Text('Retry')),
                   ],
                 ),
               ),
@@ -62,65 +153,159 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           }
           final items = snapshot.data ?? const <AppNotification>[];
           if (items.isEmpty) {
-            return const Center(child: Text('You have no messages.'));
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.notifications_none_outlined, size: 42, color: AppColors.muted),
+                    SizedBox(height: 10),
+                    Text('No notifications yet', style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 4),
+                    Text(
+                      'Status updates for your requests will appear here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return InkWell(
-                onTap: () async {
-                  if (!item.isRead) {
-                    try {
-                      await widget.session.client().markRead(item.id);
-                    } on ApiException {
-                      // Opening the request still works if marking it read fails.
-                    }
-                  }
-                  if (!context.mounted || item.requestId == null) {
-                    final next = widget.session.client().notifications();
-                    setState(() {
-                      _items = next;
-                    });
-                    return;
-                  }
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RequestDetailScreen(
-                        session: widget.session,
-                        requestId: item.requestId!,
+
+          final grouped = _group(items);
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                for (final entry in grouped.entries) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
+                    child: Text(
+                      entry.key,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.04,
                       ),
                     ),
-                  );
-                  if (mounted) {
-                    final next = widget.session.client().notifications();
-                    setState(() {
-                      _items = next;
-                    });
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title,
-                        style: TextStyle(fontWeight: item.isRead ? FontWeight.w500 : FontWeight.w700),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(item.message),
-                      const SizedBox(height: 4),
-                      Text(formatWhen(item.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                    ],
                   ),
-                ),
-              );
-            },
+                  for (final item in entry.value) ...[
+                    _NotificationCard(item: item, onTap: () => _openNotification(item)),
+                    const SizedBox(height: 8),
+                  ],
+                ],
+              ],
+            ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({required this.item, required this.onTap});
+
+  final AppNotification item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = !item.isRead;
+    final tone = notificationTone(kind: item.kind, title: item.title);
+    final color = statusColor(tone);
+    return Material(
+      color: unread ? AppColors.softBlue : AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: unread ? AppColors.lightBlue : AppColors.line),
+          ),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(notificationIconForTone(tone), color: color, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            style: TextStyle(
+                              color: AppColors.navy,
+                              fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+                              fontSize: 14,
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                        if (unread)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(top: 5, left: 8),
+                            decoration: const BoxDecoration(
+                              color: AppColors.navy,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (item.requestNumber != null && item.requestNumber!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.requestNumber!,
+                        style: const TextStyle(
+                          color: AppColors.navyMid,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Text(
+                      item.message,
+                      style: TextStyle(
+                        color: unread ? AppColors.text : AppColors.muted,
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      formatWhen(item.createdAt),
+                      style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.2),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

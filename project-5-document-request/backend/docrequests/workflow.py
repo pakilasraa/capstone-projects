@@ -5,9 +5,22 @@ from django.utils import timezone
 from docrequests.models import (
     DocumentRequest,
     ReleaseRecord,
+    RequestAttachment,
     WorkflowEvent,
+    validate_attachment,
 )
 from notifications.models import Notification
+
+
+EDITABLE_ATTACHMENT_STATUSES = {
+    DocumentRequest.Status.SUBMITTED,
+    DocumentRequest.Status.UNDER_VERIFICATION,
+}
+
+
+def student_can_edit_attachments(document_request):
+    """Students may correct files only while the request is still early in workflow."""
+    return document_request.status in EDITABLE_ATTACHMENT_STATUSES
 
 
 def submit_request(*, student, document_type, copies, purpose):
@@ -96,6 +109,8 @@ def change_status(*, document_request, actor, new_status, notes=""):
     notes = notes.strip()
     if new_status == DocumentRequest.Status.REJECTED and not notes:
         raise ValidationError("Enter the reason for rejecting this request.")
+    if new_status == DocumentRequest.Status.FOR_PROCESSING:
+        _assert_requirements_complete(document_request)
     if new_status == DocumentRequest.Status.RELEASED and not _has_release(document_request):
         raise ValidationError("Record the release details before marking the request as released.")
 
@@ -151,6 +166,126 @@ def _require_assigned_or_admin(actor, document_request):
         return
     if document_request.assigned_to_id != actor.id:
         raise PermissionDenied("This request is not assigned to you.")
+
+
+def _assert_requirements_complete(document_request):
+    """Accept for processing only when mandatory supporting files are present."""
+    mandatory = list(
+        document_request.document_type.requirements.filter(is_mandatory=True, is_active=True)
+    )
+    if not mandatory:
+        return
+    attachments = list(document_request.attachments.all())
+    if len(attachments) < len(mandatory):
+        raise ValidationError(
+            "This request is incomplete. Upload at least "
+            f"{len(mandatory)} supporting file{'s' if len(mandatory) != 1 else ''} "
+            f"before accepting it for processing. Currently uploaded: {len(attachments)}."
+        )
+    linked_ids = {item.requirement_id for item in attachments if item.requirement_id}
+    if linked_ids:
+        missing = [item.description for item in mandatory if item.id not in linked_ids]
+        if missing:
+            raise ValidationError(
+                "Missing required supporting documents: " + "; ".join(missing) + "."
+            )
+
+
+def _assert_student_owns_editable_request(*, document_request, student):
+    if document_request.student_id != student.id:
+        raise PermissionDenied("Only the student who submitted this request can manage its files.")
+    if not student_can_edit_attachments(document_request):
+        raise ValidationError(
+            "Files can only be changed while the request is submitted or under verification."
+        )
+
+
+def add_attachment(*, document_request, student, uploaded_file, requirement=None):
+    """Attach a supporting file and write an audit event."""
+    _assert_student_owns_editable_request(document_request=document_request, student=student)
+    validate_attachment(uploaded_file)
+    if requirement is not None:
+        if requirement.document_type_id != document_request.document_type_id:
+            raise ValidationError("That requirement does not belong to this document type.")
+        if not requirement.is_active:
+            raise ValidationError("That supporting requirement is no longer active.")
+        existing = document_request.attachments.filter(requirement=requirement).first()
+        if existing is not None:
+            return replace_attachment(
+                document_request=document_request,
+                student=student,
+                attachment=existing,
+                uploaded_file=uploaded_file,
+            )
+
+    with transaction.atomic():
+        attachment = RequestAttachment.objects.create(
+            request=document_request,
+            requirement=requirement,
+            requirement_label=requirement.description if requirement is not None else "",
+            file=uploaded_file,
+            original_name=uploaded_file.name,
+            uploaded_by=student,
+        )
+        WorkflowEvent.objects.create(
+            request=document_request,
+            actor=student,
+            action=WorkflowEvent.Action.ATTACHMENT_ADDED,
+            from_status=document_request.status,
+            to_status=document_request.status,
+            notes=f"Uploaded {attachment.original_name}.",
+        )
+    return attachment
+
+
+def replace_attachment(*, document_request, student, attachment, uploaded_file):
+    """Replace a file only after the new upload validates; keep the old file until then."""
+    _assert_student_owns_editable_request(document_request=document_request, student=student)
+    if attachment.request_id != document_request.id:
+        raise ValidationError("That file does not belong to this request.")
+    validate_attachment(uploaded_file)
+    old_name = attachment.original_name
+    old_file = attachment.file
+
+    with transaction.atomic():
+        attachment.file = uploaded_file
+        attachment.original_name = uploaded_file.name
+        attachment.uploaded_by = student
+        attachment.save(update_fields=["file", "original_name", "uploaded_by"])
+        WorkflowEvent.objects.create(
+            request=document_request,
+            actor=student,
+            action=WorkflowEvent.Action.ATTACHMENT_REPLACED,
+            from_status=document_request.status,
+            to_status=document_request.status,
+            notes=f"Replaced {old_name} with {attachment.original_name}.",
+        )
+    if old_file and old_file.name:
+        old_file.delete(save=False)
+    return attachment
+
+
+def remove_attachment(*, document_request, student, attachment):
+    """Remove a supporting file after ownership and status checks."""
+    _assert_student_owns_editable_request(document_request=document_request, student=student)
+    if attachment.request_id != document_request.id:
+        raise ValidationError("That file does not belong to this request.")
+    name = attachment.original_name
+    stored = attachment.file
+
+    with transaction.atomic():
+        attachment.delete()
+        WorkflowEvent.objects.create(
+            request=document_request,
+            actor=student,
+            action=WorkflowEvent.Action.ATTACHMENT_REMOVED,
+            from_status=document_request.status,
+            to_status=document_request.status,
+            notes=f"Removed {name}.",
+        )
+    if stored and stored.name:
+        stored.delete(save=False)
+    return name
 
 
 def _has_release(document_request):

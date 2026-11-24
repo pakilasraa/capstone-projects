@@ -1,92 +1,139 @@
 {% extends "office/base.html" %}
 {% block title %}{{ document_request.request_number }} · Records office{% endblock %}
 {% block content %}
-<div class="my-6">
-  <a class="text-textmuted text-[0.8rem]" href="{% url 'office:requests' %}">Back to requests</a>
-  <div class="flex items-center gap-3 mt-2">
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">{{ document_request.request_number }}</h5>
+<div class="page-header-breadcrumb">
+  <a class="detail-back" href="{% url 'office:requests' %}">
+    <i class="ri-arrow-left-line" aria-hidden="true"></i>
+    Back to requests
+  </a>
+  <div class="detail-title-row">
+    <h5 class="page-title">{{ document_request.request_number }}</h5>
     {% include "office/_status.html" with code=document_request.status label=document_request.get_status_display %}
   </div>
 </div>
+
 <div class="grid grid-cols-12 gap-x-6">
   <div class="xl:col-span-8 col-span-12">
     <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">Request</h4></div>
+      <div class="box-header !border-b">
+        <h4 class="box-title">Request information</h4>
+      </div>
       <div class="box-body">
-        <div class="grid grid-cols-12 gap-y-3">
-          <div class="md:col-span-4 col-span-12 text-textmuted">Student</div>
-          <div class="md:col-span-8 col-span-12">
+        <dl class="facts-grid">
+          <dt>Student</dt>
+          <dd>
             {{ document_request.student.get_full_name|default:document_request.student.username }}
             {% if document_request.student.student_profile %}
-              <span class="block text-[12px] text-textmuted">{{ document_request.student.student_profile.student_number }} · {{ document_request.student.student_profile.program }}</span>
+              <span class="cell-muted block">
+                {{ document_request.student.student_profile.student_number }}
+                · {{ document_request.student.student_profile.program }}
+              </span>
             {% endif %}
-          </div>
-          <div class="md:col-span-4 col-span-12 text-textmuted">Document</div>
-          <div class="md:col-span-8 col-span-12">{{ document_request.document_type.name }}</div>
-          <div class="md:col-span-4 col-span-12 text-textmuted">Copies</div>
-          <div class="md:col-span-8 col-span-12">{{ document_request.copies }}</div>
-          <div class="md:col-span-4 col-span-12 text-textmuted">Purpose</div>
-          <div class="md:col-span-8 col-span-12">{{ document_request.purpose }}</div>
-          <div class="md:col-span-4 col-span-12 text-textmuted">Submitted</div>
-          <div class="md:col-span-8 col-span-12">{{ document_request.submitted_at|date:"M j, Y, g:i a" }}</div>
-          <div class="md:col-span-4 col-span-12 text-textmuted">Assigned to</div>
-          <div class="md:col-span-8 col-span-12">{{ document_request.assigned_to.username|default:"Not assigned" }}</div>
+          </dd>
+          <dt>Document</dt>
+          <dd>{{ document_request.document_type.name }}</dd>
+          <dt>Copies</dt>
+          <dd>{{ document_request.copies }}</dd>
+          <dt>Purpose</dt>
+          <dd>{{ document_request.purpose }}</dd>
+          <dt>Submitted</dt>
+          <dd>{{ document_request.submitted_at|date:"M j, Y, g:i a" }}</dd>
+          <dt>Assigned to</dt>
+          <dd>
+            {% if document_request.assigned_to %}
+              {{ document_request.assigned_to.get_full_name|default:document_request.assigned_to.username }}
+            {% else %}
+              Not assigned
+            {% endif %}
+          </dd>
           {% if document_request.rejection_reason %}
-          <div class="md:col-span-4 col-span-12 text-textmuted">Rejection reason</div>
-          <div class="md:col-span-8 col-span-12">{{ document_request.rejection_reason }}</div>
+          <dt>Rejection reason</dt>
+          <dd>{{ document_request.rejection_reason }}</dd>
           {% endif %}
-        </div>
+        </dl>
       </div>
     </div>
+
     <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">Supporting files</h4></div>
+      <div class="box-header !border-b">
+        <h4 class="box-title">Supporting files</h4>
+      </div>
       <div class="box-body">
-        {% for attachment in attachments %}
-          <div class="flex justify-between gap-3 py-2 border-b border-defaultborder last:border-0">
-            <a href="{{ attachment.file.url }}">{{ attachment.original_name }}</a>
-            <span class="text-textmuted text-[12px]">{{ attachment.uploaded_at|date:"M j, Y, g:i a" }}</span>
+        {% if attachments %}
+          <div class="file-list">
+            {% for attachment in attachments %}
+              <div class="file-item">
+                <span class="file-icon" aria-hidden="true"><i class="ri-attachment-2"></i></span>
+                <div class="file-meta">
+                  <a href="{{ attachment.file.url }}" target="_blank" rel="noopener">{{ attachment.original_name }}</a>
+                  <span class="cell-muted">Uploaded {{ attachment.uploaded_at|date:"M j, Y, g:i a" }}</span>
+                </div>
+              </div>
+            {% endfor %}
           </div>
-        {% empty %}
+        {% else %}
           <p class="text-textmuted mb-0">No files were uploaded.</p>
-        {% endfor %}
+        {% endif %}
       </div>
     </div>
+
     <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">History</h4></div>
+      <div class="box-header !border-b">
+        <h4 class="box-title">History</h4>
+        <p class="box-subtitle">Chronological workflow events</p>
+      </div>
       <div class="box-body">
-        <ul class="list-none mb-0 ps-0">
-          {% for event in events %}
-          <li class="mb-3">
-            <strong>{{ event.get_action_display }}</strong>
-            <div class="text-textmuted text-[13px]">{{ event.actor.username }} · {{ event.created_at|date:"M j, Y, g:i a" }}</div>
-            {% if event.from_status or event.to_status %}
-              <div class="text-textmuted text-[13px]">{{ event.from_status|default:"—" }} → {{ event.to_status|default:"—" }}</div>
-            {% endif %}
-            {% if event.notes %}<div>{{ event.notes }}</div>{% endif %}
-          </li>
-          {% empty %}
-          <li>No history yet.</li>
-          {% endfor %}
-        </ul>
+        {% if events %}
+          <ul class="timeline">
+            {% for event in events %}
+            <li>
+              <strong>{{ event.get_action_display }}</strong>
+              <div class="meta">
+                {{ event.actor.username }} · {{ event.created_at|date:"M j, Y, g:i a" }}
+                {% if event.from_status or event.to_status %}
+                  · {{ event.from_status|default:"—" }} → {{ event.to_status|default:"—" }}
+                {% endif %}
+              </div>
+              {% if event.notes %}<div class="notes">{{ event.notes }}</div>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-textmuted mb-0">No history yet.</p>
+        {% endif %}
       </div>
     </div>
   </div>
+
   <div class="xl:col-span-4 col-span-12">
     {% if document_request.release_record %}
     <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">Release</h4></div>
+      <div class="box-header !border-b"><h4 class="box-title">Release record</h4></div>
       <div class="box-body">
-        <p class="mb-1"><strong>{{ document_request.release_record.recipient_name }}</strong></p>
-        <p class="text-textmuted mb-1">{{ document_request.release_record.get_delivery_method_display }}</p>
-        <p class="text-textmuted mb-1">{{ document_request.release_record.released_at|date:"M j, Y, g:i a" }}</p>
-        {% if document_request.release_record.instructions %}<p class="mb-0">{{ document_request.release_record.instructions }}</p>{% endif %}
+        <dl class="facts-grid" style="grid-template-columns: 6.5rem minmax(0, 1fr);">
+          <dt>Recipient</dt>
+          <dd>{{ document_request.release_record.recipient_name }}</dd>
+          <dt>Method</dt>
+          <dd>{{ document_request.release_record.get_delivery_method_display }}</dd>
+          <dt>Released</dt>
+          <dd>{{ document_request.release_record.released_at|date:"M j, Y, g:i a" }}</dd>
+          {% if document_request.release_record.instructions %}
+          <dt>Notes</dt>
+          <dd>{{ document_request.release_record.instructions }}</dd>
+          {% endif %}
+        </dl>
       </div>
     </div>
     {% endif %}
+
     {% if can_assign %}
-    <div class="box">
+    <div class="box action-panel">
       <div class="box-header !border-b"><h4 class="box-title">Assign</h4></div>
       <div class="box-body">
+        <div class="current-assignee">
+          Currently assigned:
+          <strong>{{ document_request.assigned_to.username|default:"Not assigned" }}</strong>
+        </div>
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="assign">
@@ -96,48 +143,55 @@
               {{ field }}
             </div>
           {% endfor %}
-          <button class="ti-btn bg-primary text-white" type="submit">Assign</button>
+          <button class="ti-btn bg-primary text-white" type="submit">Assign staff</button>
         </form>
       </div>
     </div>
     {% endif %}
+
     {% if next_actions %}
-    <div class="box">
+    <div class="box action-panel">
       <div class="box-header !border-b"><h4 class="box-title">Next step</h4></div>
       <div class="box-body">
+        <p class="hint">Advance this request one workflow step. Skipping stages is not allowed.</p>
         {% for action in next_actions %}
         <form method="post" class="mb-2">
           {% csrf_token %}
           <input type="hidden" name="action" value="status">
           <input type="hidden" name="status" value="{{ action.code }}">
-          <button class="ti-btn bg-primary text-white w-full" type="submit">{{ action.label }}</button>
+          <button class="ti-btn bg-primary text-white" type="submit">{{ action.label }}</button>
         </form>
         {% endfor %}
       </div>
     </div>
     {% endif %}
+
     {% if can_reject %}
-    <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">Reject a deficient request</h4></div>
+    <div class="box action-panel reject-panel">
+      <div class="box-header !border-b"><h4 class="box-title">Reject deficient request</h4></div>
       <div class="box-body">
-        <form method="post">
+        <p class="hint">Rejection ends this request. The student must submit a new one if still needed.</p>
+        <form method="post" onsubmit="return confirm('Reject this request? The student will see the reason you enter.');">
           {% csrf_token %}
           <input type="hidden" name="action" value="reject">
           {% for field in reject_form %}
             <div class="field">
               <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
               {{ field }}
+              {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
             </div>
           {% endfor %}
-          <button class="ti-btn ti-btn-outline-danger" type="submit">Reject</button>
+          <button class="ti-btn ti-btn-danger-solid" type="submit">Reject request</button>
         </form>
       </div>
     </div>
     {% endif %}
+
     {% if can_release %}
-    <div class="box">
+    <div class="box action-panel">
       <div class="box-header !border-b"><h4 class="box-title">Record the release</h4></div>
       <div class="box-body">
+        <p class="hint">Capture who received the document and how it was delivered.</p>
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="release">
@@ -146,6 +200,7 @@
               <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
               {{ field }}
               {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
             </div>
           {% endfor %}
           <button class="ti-btn bg-success text-white" type="submit">Mark released</button>

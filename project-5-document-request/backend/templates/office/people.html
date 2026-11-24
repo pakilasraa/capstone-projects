@@ -1,87 +1,313 @@
 {% extends "office/base.html" %}
+{% load static %}
 {% block title %}People · Records office{% endblock %}
 {% block content %}
-<div class="my-6">
-  <h5 class="page-title text-[1.3125rem] font-medium mb-1">People</h5>
-  <p class="text-textmuted mb-0">Students register themselves in the mobile app. An administrator can update or delete an account here. An account that already appears on a request can be turned off, not deleted.</p>
+<div class="page-header-breadcrumb flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <h5 class="page-title mb-0">People</h5>
+    <p class="page-lede">Manage student accounts and authorized personnel.</p>
+  </div>
+  <button type="button" class="ti-btn people-add-btn text-white" data-office-open="add-person">
+    <i class="ri-user-add-line" aria-hidden="true"></i>
+    Add person
+  </button>
 </div>
-<div class="grid grid-cols-12 gap-x-6">
-  <div class="xl:col-span-4 col-span-12">
-    <div class="box">
-      <div class="box-body">
-        {% if edit_form %}
-          <h4 class="box-title mb-1">Edit {{ edit_user.username }}</h4>
-          <p class="text-textmuted text-[13px]">The username stays the same. Leave the password blank to keep the current one.</p>
-          <form method="post" autocomplete="off">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="update">
-            <input type="hidden" name="user_id" value="{{ edit_user.pk }}">
-            {% for field in edit_form %}
-              <div class="field">
-                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {% if field.field.widget.input_type == "checkbox" %}
-                  <div class="form-check">{{ field }}</div>
-                {% else %}
-                  {{ field }}
-                {% endif %}
-                {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-              </div>
-            {% endfor %}
-            <div class="flex gap-2">
-              <button class="ti-btn bg-primary text-white" type="submit">Save changes</button>
-              <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}">Cancel</a>
-            </div>
-          </form>
-        {% else %}
-          <h4 class="box-title mb-3">Create a staff account</h4>
-          <form method="post" autocomplete="off">
-            {% csrf_token %}
-            {% for field in form %}
-              <div class="field">
-                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-              </div>
-            {% endfor %}
-            <button class="ti-btn bg-primary text-white" type="submit">Create account</button>
-          </form>
+
+<div class="people-stats">
+  <div class="people-stat">
+    <div class="people-stat__top">
+      <p class="people-stat__label">Total people</p>
+      <span class="people-stat__icon"><i class="ri-group-line" aria-hidden="true"></i></span>
+    </div>
+    <p class="people-stat__value">{{ stats.total }}</p>
+  </div>
+  <div class="people-stat">
+    <div class="people-stat__top">
+      <p class="people-stat__label">Students</p>
+      <span class="people-stat__icon people-stat__icon--soft"><i class="ri-graduation-cap-line" aria-hidden="true"></i></span>
+    </div>
+    <p class="people-stat__value">{{ stats.students }}</p>
+  </div>
+  <div class="people-stat">
+    <div class="people-stat__top">
+      <p class="people-stat__label">Staff</p>
+      <span class="people-stat__icon people-stat__icon--soft"><i class="ri-briefcase-line" aria-hidden="true"></i></span>
+    </div>
+    <p class="people-stat__value">{{ stats.staff }}</p>
+  </div>
+  <div class="people-stat">
+    <div class="people-stat__top">
+      <p class="people-stat__label">Active</p>
+      <span class="people-stat__icon people-stat__icon--success"><i class="ri-checkbox-circle-line" aria-hidden="true"></i></span>
+    </div>
+    <p class="people-stat__value">{{ stats.active }}</p>
+  </div>
+  <div class="people-stat">
+    <div class="people-stat__top">
+      <p class="people-stat__label">Inactive</p>
+      <span class="people-stat__icon people-stat__icon--muted"><i class="ri-forbid-line" aria-hidden="true"></i></span>
+    </div>
+    <p class="people-stat__value">{{ stats.inactive }}</p>
+  </div>
+</div>
+
+<div class="box people-toolbar-box">
+  <div class="box-body people-toolbar-box__body">
+    <form method="get" class="people-toolbar" id="people-filters">
+      <label class="visually-hidden" for="people-q">Search people</label>
+      <input class="form-control people-toolbar__search" id="people-q" type="search" name="q" value="{{ filters.q }}" placeholder="Search name, username, student number…">
+
+      <label class="visually-hidden" for="people-role">Role</label>
+      <select class="form-select people-toolbar__select" id="people-role" name="role">
+        <option value="">All roles</option>
+        {% for value, label in role_choices %}
+        <option value="{{ value }}" {% if filters.role == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+
+      <label class="visually-hidden" for="people-status">Status</label>
+      <select class="form-select people-toolbar__select" id="people-status" name="status">
+        <option value="">All statuses</option>
+        <option value="active" {% if filters.status == "active" %}selected{% endif %}>Active</option>
+        <option value="inactive" {% if filters.status == "inactive" %}selected{% endif %}>Inactive</option>
+      </select>
+
+      <label class="visually-hidden" for="people-sort">Sort</label>
+      <select class="form-select people-toolbar__select" id="people-sort" name="sort">
+        <option value="name" {% if filters.sort == "name" %}selected{% endif %}>Sort by name</option>
+        <option value="username" {% if filters.sort == "username" %}selected{% endif %}>Sort by username</option>
+        <option value="created" {% if filters.sort == "created" %}selected{% endif %}>Sort by created</option>
+        <option value="status" {% if filters.sort == "status" %}selected{% endif %}>Sort by status</option>
+        <option value="role" {% if filters.sort == "role" %}selected{% endif %}>Sort by role</option>
+      </select>
+
+      <div class="people-toolbar__actions">
+        <button class="ti-btn bg-primary text-white" type="submit">Apply</button>
+        {% if filters.q or filters.role or filters.status or filters.sort != "name" %}
+        <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}">Reset</a>
         {% endif %}
       </div>
-    </div>
-  </div>
-  <div class="xl:col-span-8 col-span-12">
-    <div class="box">
-      <div class="box-body !p-0">
-        <div class="table-responsive">
-          <table class="ti-custom-table ti-custom-table-head w-full">
-            <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th>Actions</th></tr></thead>
-            <tbody>
-              {% for person in users %}
-              <tr>
-                <td>{{ person.username }}</td>
-                <td>{{ person.get_full_name }}</td>
-                <td>{{ person.get_role_display }}</td>
-                <td>{% if person.is_active %}Yes{% else %}No{% endif %}</td>
-                <td>
-                  <div class="row-actions">
-                    <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}?edit={{ person.pk }}">Edit</a>
-                    {% if person.pk != request.user.pk %}
-                    <form method="post" action="{% url 'office:people' %}" onsubmit="return confirm('Delete {{ person.username|escapejs }}? This cannot be undone.');">
-                      {% csrf_token %}
-                      <input type="hidden" name="action" value="delete">
-                      <input type="hidden" name="user_id" value="{{ person.pk }}">
-                      <button class="ti-btn ti-btn-outline-danger" type="submit">Delete</button>
-                    </form>
-                    {% endif %}
-                  </div>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+    </form>
   </div>
 </div>
+
+<div class="box">
+  <div class="box-body !p-0">
+    {% if users %}
+    <div class="table-responsive">
+      <table class="office-table people-table">
+        <thead>
+          <tr>
+            <th>Person</th>
+            <th>Username</th>
+            <th>Student no.</th>
+            <th>Role</th>
+            <th>Contact</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for person in users %}
+          <tr>
+            <td>
+              <div class="person-cell">
+                <span class="person-avatar" aria-hidden="true">
+                  {{ person.first_name|default:person.username|slice:":1"|upper }}{{ person.last_name|slice:":1"|upper }}
+                </span>
+                <div class="min-w-0">
+                  <div class="person-cell__name">{{ person.get_full_name|default:person.username }}</div>
+                  <div class="person-cell__sub cell-muted">
+                    {% if person.email %}{{ person.email }}{% else %}@{{ person.username }}{% endif %}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td class="cell-mono">{{ person.username }}</td>
+            <td>
+              {% if person.student_profile %}
+                <span class="cell-mono">{{ person.student_profile.student_number }}</span>
+              {% else %}
+                <span class="cell-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="role-badge role-badge--{{ person.role }}">{{ person.get_role_display }}</span>
+            </td>
+            <td>
+              {% if person.student_profile %}
+                <div class="cell-ellipsis" title="{{ person.student_profile.contact_number }}">{{ person.student_profile.contact_number }}</div>
+              {% elif person.email %}
+                <div class="cell-ellipsis" title="{{ person.email }}">{{ person.email }}</div>
+              {% else %}
+                <span class="cell-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if person.is_active %}
+                {% include "office/_status.html" with code="active" label="Active" %}
+              {% else %}
+                {% include "office/_status.html" with code="inactive" label="Inactive" %}
+              {% endif %}
+            </td>
+            <td>
+              <div class="row-actions">
+                <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}?view={{ person.pk }}{% if filter_query %}&{{ filter_query }}{% endif %}">View</a>
+                <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}?edit={{ person.pk }}{% if filter_query %}&{{ filter_query }}{% endif %}">Edit</a>
+                {% if person.is_active %}
+                  {% if person.pk != request.user.pk %}
+                  <form method="post" onsubmit="return confirm('Deactivate {{ person.username|escapejs }}? This account will no longer be able to sign in.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="deactivate">
+                    <input type="hidden" name="user_id" value="{{ person.pk }}">
+                    {% include "office/_people_filter_fields.html" %}
+                    <button class="ti-btn ti-btn-outline-primary" type="submit">Deactivate</button>
+                  </form>
+                  {% endif %}
+                {% else %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="activate">
+                  <input type="hidden" name="user_id" value="{{ person.pk }}">
+                  {% include "office/_people_filter_fields.html" %}
+                  <button class="ti-btn ti-btn-outline-primary" type="submit">Activate</button>
+                </form>
+                {% endif %}
+                {% if person.pk != request.user.pk %}
+                <form method="post" onsubmit="return confirm('Delete {{ person.username|escapejs }}? If this account is linked to requests it will be blocked and you should deactivate instead.');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="user_id" value="{{ person.pk }}">
+                  {% include "office/_people_filter_fields.html" %}
+                  <button class="ti-btn ti-btn-outline-danger" type="submit">Delete</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+    <div class="people-pagination">
+      {% if page_obj.has_previous %}
+      <a class="ti-btn ti-btn-outline-primary" href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+      {% endif %}
+      <span class="people-pagination__meta">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+      <a class="ti-btn ti-btn-outline-primary" href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="people-empty">
+      {% if filters.q or filters.role or filters.status %}
+        <p class="mb-1">No people match these filters.</p>
+        <p class="text-textmuted text-[13px] mb-3">Try another search or reset the filters.</p>
+        <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}">Clear filters</a>
+      {% else %}
+        <p class="mb-1">No accounts yet.</p>
+        <p class="text-textmuted text-[13px] mb-3">Create the first staff or student account to get started.</p>
+        <button type="button" class="ti-btn bg-primary text-white" data-office-open="add-person">Add person</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# —— Add person —— #}
+<dialog class="office-modal" id="modal-add-person" {% if open_modal == "add" %}data-open="1"{% endif %}>
+  <form method="post" class="office-modal__panel" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    {% include "office/_people_filter_fields.html" %}
+    <header class="office-modal__header">
+      <h3 class="office-modal__title">Add person</h3>
+      <button type="button" class="office-modal__close" data-office-close aria-label="Close">&times;</button>
+    </header>
+    <div class="office-modal__body">
+      {% include "office/_people_create_fields.html" with form=create_form %}
+    </div>
+    <footer class="office-modal__footer">
+      <button type="button" class="ti-btn ti-btn-outline-primary" data-office-close>Cancel</button>
+      <button type="submit" class="ti-btn bg-primary text-white">Create account</button>
+    </footer>
+  </form>
+</dialog>
+
+{# —— Edit person —— #}
+{% if edit_user and edit_form %}
+<dialog class="office-modal" id="modal-edit-person" data-open="1">
+  <form method="post" class="office-modal__panel" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update">
+    <input type="hidden" name="user_id" value="{{ edit_user.pk }}">
+    {% include "office/_people_filter_fields.html" %}
+    <header class="office-modal__header">
+      <div>
+        <h3 class="office-modal__title">Edit person</h3>
+        <p class="office-modal__subtitle">@{{ edit_user.username }} · username cannot be changed</p>
+      </div>
+      <button type="button" class="office-modal__close" data-office-close aria-label="Close">&times;</button>
+    </header>
+    <div class="office-modal__body">
+      {% include "office/_people_edit_fields.html" with form=edit_form person=edit_user %}
+    </div>
+    <footer class="office-modal__footer">
+      <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}{% if filter_query %}?{{ filter_query }}{% endif %}">Cancel</a>
+      <button type="submit" class="ti-btn bg-primary text-white">Save changes</button>
+    </footer>
+  </form>
+</dialog>
+{% endif %}
+
+{# —— View person —— #}
+{% if view_user %}
+<dialog class="office-modal" id="modal-view-person" data-open="1">
+  <div class="office-modal__panel">
+    <header class="office-modal__header">
+      <h3 class="office-modal__title">Person details</h3>
+      <a class="office-modal__close" href="{% url 'office:people' %}{% if filter_query %}?{{ filter_query }}{% endif %}" aria-label="Close">&times;</a>
+    </header>
+    <div class="office-modal__body">
+      <div class="person-detail-hero">
+        <span class="person-avatar person-avatar--lg" aria-hidden="true">
+          {{ view_user.first_name|default:view_user.username|slice:":1"|upper }}{{ view_user.last_name|slice:":1"|upper }}
+        </span>
+        <div>
+          <h4 class="person-detail-name">{{ view_user.get_full_name|default:view_user.username }}</h4>
+          <p class="cell-muted mb-0">@{{ view_user.username }}</p>
+        </div>
+      </div>
+      <h4 class="catalog-subtitle">Person information</h4>
+      <dl class="catalog-facts">
+        <div><dt>Email</dt><dd>{% if view_user.email %}{{ view_user.email }}{% else %}—{% endif %}</dd></div>
+        {% if view_user.student_profile %}
+        <div><dt>Student number</dt><dd>{{ view_user.student_profile.student_number }}</dd></div>
+        <div><dt>Program</dt><dd>{{ view_user.student_profile.program }}</dd></div>
+        <div><dt>Year level</dt><dd>{{ view_user.student_profile.year_level }}</dd></div>
+        <div><dt>Contact number</dt><dd>{{ view_user.student_profile.contact_number }}</dd></div>
+        {% endif %}
+      </dl>
+      <h4 class="catalog-subtitle">Account information</h4>
+      <dl class="catalog-facts">
+        <div><dt>Role</dt><dd><span class="role-badge role-badge--{{ view_user.role }}">{{ view_user.get_role_display }}</span></dd></div>
+        <div><dt>Status</dt><dd>{% if view_user.is_active %}Active{% else %}Inactive{% endif %}</dd></div>
+        <div><dt>Created</dt><dd>{{ view_user.date_joined|date:"M j, Y, g:i a" }}</dd></div>
+        <div><dt>Last login</dt><dd>{% if view_user.last_login %}{{ view_user.last_login|date:"M j, Y, g:i a" }}{% else %}Never{% endif %}</dd></div>
+      </dl>
+    </div>
+    <footer class="office-modal__footer">
+      <a class="ti-btn ti-btn-outline-primary" href="{% url 'office:people' %}{% if filter_query %}?{{ filter_query }}{% endif %}">Close</a>
+      <a class="ti-btn bg-primary text-white" href="{% url 'office:people' %}?edit={{ view_user.pk }}{% if filter_query %}&{{ filter_query }}{% endif %}">Edit</a>
+    </footer>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'office/catalog.js' %}"></script>
+<script src="{% static 'office/people.js' %}"></script>
 {% endblock %}

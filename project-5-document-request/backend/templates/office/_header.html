@@ -5,40 +5,31 @@
         <div class="header-element">
           <div class="horizontal-logo">
             <a href="{% url 'office:dashboard' %}" class="header-logo">
-              <span class="brand-mark">DR</span>
+              <span class="brand-mark">RO</span>
             </a>
           </div>
         </div>
         <div class="header-element !items-center">
-          <a aria-label="Hide Sidebar" class="sidemenu-toggle animated-arrow header-link hor-toggle horizontal-navtoggle inline-flex items-center" href="javascript:void(0);">
+          <a aria-label="Toggle sidebar" class="sidemenu-toggle animated-arrow header-link hor-toggle horizontal-navtoggle inline-flex items-center" href="javascript:void(0);">
             <i class="header-icon fe fe-align-left"></i>
           </a>
           <form class="main-header-center hidden lg:block" method="get" action="{% url 'office:requests' %}">
-            <input class="form-control" name="q" type="search" placeholder="Search request number or student" aria-label="Search requests">
+            <input class="form-control" name="q" type="search" placeholder="Search requests" aria-label="Search requests" value="{{ request.GET.q|default:'' }}">
             <button class="btn" type="submit" aria-label="Search"><i class="fa fa-search"></i></button>
           </form>
         </div>
       </div>
       <div class="header-content-right">
-        <div class="header-element">
-          <form class="office-logout-form" method="post" action="{% url 'office:logout' %}">
-            {% csrf_token %}
-            <button class="ti-btn bg-primary text-white office-logout" type="submit">Log out</button>
-          </form>
-        </div>
-        <div class="header-element hs-dropdown ti-dropdown" data-hs-dropdown-placement="bottom-right">
-          <button type="button" class="header-link hs-dropdown-toggle ti-dropdown-toggle !border-0 !bg-transparent office-user" aria-label="Account menu">
-            {{ request.user.get_full_name|default:request.user.username }}
-            <small>{{ request.user.get_role_display }}</small>
-          </button>
-          <div class="hs-dropdown-menu ti-dropdown-menu hidden !w-[16rem] !p-3">
-            <p class="mb-2 font-semibold text-defaulttextcolor">{{ request.user.get_full_name|default:request.user.username }}</p>
-            <p class="mb-3 text-[0.75rem] text-textmuted">{{ request.user.get_role_display }}</p>
-            <form method="post" action="{% url 'office:logout' %}">
-              {% csrf_token %}
-              <button class="ti-btn bg-primary text-white w-full !mb-0" type="submit">Log out</button>
-            </form>
-          </div>
+        <div class="header-element header-signed-in">
+          <span class="header-signed-in__label">Signed in</span>
+          <strong class="header-signed-in__name" title="{{ request.user.get_full_name|default:request.user.username }}">
+            {% if request.user.get_full_name %}
+              {{ request.user.get_full_name }}
+            {% else %}
+              {{ request.user.username }}
+            {% endif %}
+          </strong>
+          <span class="header-signed-in__role">{{ request.user.get_role_display }}</span>
         </div>
       </div>
     </div>

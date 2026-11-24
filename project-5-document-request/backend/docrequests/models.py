@@ -110,6 +110,15 @@ class RequestAttachment(models.Model):
         on_delete=models.CASCADE,
         related_name="attachments",
     )
+    requirement = models.ForeignKey(
+        "catalog.DocumentRequirement",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attachments",
+    )
+    # Snapshot of the requirement label at upload time for historical display.
+    requirement_label = models.CharField(max_length=255, blank=True)
     file = models.FileField(upload_to="request_attachments/%Y/%m/", validators=[validate_attachment])
     original_name = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(
@@ -118,6 +127,15 @@ class RequestAttachment(models.Model):
         related_name="uploaded_attachments",
     )
     uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["request", "requirement"],
+                condition=models.Q(requirement__isnull=False),
+                name="unique_attachment_per_requirement",
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         if self.file and not self.original_name:
@@ -135,6 +153,9 @@ class WorkflowEvent(models.Model):
         SUBMITTED = "submitted", "Submitted"
         STATUS_CHANGED = "status_changed", "Status changed"
         ASSIGNED = "assigned", "Assigned"
+        ATTACHMENT_ADDED = "attachment_added", "Attachment added"
+        ATTACHMENT_REPLACED = "attachment_replaced", "Attachment replaced"
+        ATTACHMENT_REMOVED = "attachment_removed", "Attachment removed"
 
     request = models.ForeignKey(
         DocumentRequest,

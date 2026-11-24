@@ -94,6 +94,24 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> refreshUser() async {
+    final updated = await client().me();
+    await _storeUser(updated);
+  }
+
+  Future<void> updateProfilePhoto({
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    final updated = await client().uploadProfilePhoto(bytes: bytes, filename: filename);
+    await _storeUser(updated);
+  }
+
+  Future<void> removeProfilePhoto() async {
+    final updated = await client().removeProfilePhoto();
+    await _storeUser(updated);
+  }
+
   Future<void> _keep(String server, AuthResult result) async {
     baseUrl = server;
     token = result.token;
@@ -102,6 +120,12 @@ class Session extends ChangeNotifier {
     await storage.write('token', result.token);
     await storage.write('user', jsonEncode(result.user.toJson()));
     ready = true;
+    notifyListeners();
+  }
+
+  Future<void> _storeUser(AppUser updated) async {
+    user = updated;
+    await storage.write('user', jsonEncode(updated.toJson()));
     notifyListeners();
   }
 }

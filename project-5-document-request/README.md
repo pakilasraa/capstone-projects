@@ -11,7 +11,12 @@ Students submit requests for academic documents. Records staff verify, process, 
 - API documentation route reserved at `/api/docs/`
 - Records office website and Flutter Android app in `flutter_app/`
 
-The API, the office website, and the mobile screens are in place. The phone app has not been opened on a device yet.
+The API, the office website, and the mobile screens are in place.
+
+Architecture diagrams: `../docs/project-5-architecture.md`  
+Deployment package: `deploy/README.md`  
+Request reports API: `GET /api/reports/requests/`  
+APK build script: `scripts/build-apk.ps1`
 
 ## Requirements
 

@@ -8,9 +8,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.permissions import IsAdministrator, IsRecordsStaff, IsStudent
-from docrequests.models import DocumentRequest
+from docrequests.models import DocumentRequest, RequestAttachment
 from docrequests.serializers import (
     AssignStaffSerializer,
+    AttachmentUploadSerializer,
     DocumentRequestCreateSerializer,
     DocumentRequestDetailSerializer,
     DocumentRequestListSerializer,
@@ -18,7 +19,15 @@ from docrequests.serializers import (
     RequestAttachmentSerializer,
     StatusChangeSerializer,
 )
-from docrequests.workflow import assign_staff, change_status, record_release, submit_request
+from docrequests.workflow import (
+    add_attachment,
+    assign_staff,
+    change_status,
+    record_release,
+    remove_attachment,
+    replace_attachment,
+    submit_request,
+)
 
 
 class DocumentRequestViewSet(viewsets.ModelViewSet):
@@ -43,6 +52,7 @@ class DocumentRequestViewSet(viewsets.ModelViewSet):
             "release_record",
         ).prefetch_related(
             "attachments",
+            "attachments__requirement",
             "events",
             "document_type__requirements",
         )
@@ -63,7 +73,7 @@ class DocumentRequestViewSet(viewsets.ModelViewSet):
         return DocumentRequestDetailSerializer
 
     def get_permissions(self):
-        if self.action in {"create", "attachments"}:
+        if self.action in {"create", "attachments", "replace_attachment", "remove_attachment"}:
             return [IsStudent()]
         if self.action == "assign":
             return [IsAdministrator()]
@@ -87,25 +97,60 @@ class DocumentRequestViewSet(viewsets.ModelViewSet):
     )
     def attachments(self, request, pk=None):
         document_request = self.get_object()
-        if document_request.student_id != request.user.id:
-            raise PermissionDenied("Only the student who submitted this request can add files.")
-        if document_request.status not in {
-            DocumentRequest.Status.SUBMITTED,
-            DocumentRequest.Status.UNDER_VERIFICATION,
-        }:
-            raise ValidationError(
-                "Files can only be added while the request is submitted or under verification."
-            )
-        serializer = RequestAttachmentSerializer(data=request.data)
+        serializer = AttachmentUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        attachment = serializer.save(
-            request=document_request,
-            uploaded_by=request.user,
+        attachment = _run_workflow(
+            lambda: add_attachment(
+                document_request=document_request,
+                student=request.user,
+                uploaded_file=serializer.validated_data["file"],
+                requirement=serializer.validated_data.get("requirement"),
+            )
         )
         return Response(
             RequestAttachmentSerializer(attachment, context=self.get_serializer_context()).data,
             status=201,
         )
+
+    @action(
+        detail=True,
+        methods=["post"],
+        parser_classes=[MultiPartParser, FormParser],
+        url_path=r"attachments/(?P<attachment_id>[0-9]+)/replace",
+    )
+    def replace_attachment(self, request, pk=None, attachment_id=None):
+        document_request = self.get_object()
+        attachment = _get_attachment(document_request, attachment_id)
+        serializer = AttachmentUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = _run_workflow(
+            lambda: replace_attachment(
+                document_request=document_request,
+                student=request.user,
+                attachment=attachment,
+                uploaded_file=serializer.validated_data["file"],
+            )
+        )
+        return Response(
+            RequestAttachmentSerializer(updated, context=self.get_serializer_context()).data
+        )
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"attachments/(?P<attachment_id>[0-9]+)/remove",
+    )
+    def remove_attachment(self, request, pk=None, attachment_id=None):
+        document_request = self.get_object()
+        attachment = _get_attachment(document_request, attachment_id)
+        _run_workflow(
+            lambda: remove_attachment(
+                document_request=document_request,
+                student=request.user,
+                attachment=attachment,
+            )
+        )
+        return Response(status=204)
 
     @action(detail=True, methods=["post"])
     def assign(self, request, pk=None):
@@ -163,6 +208,13 @@ class DocumentRequestViewSet(viewsets.ModelViewSet):
             context=self.get_serializer_context(),
         )
         return Response(output.data, status=status_code)
+
+
+def _get_attachment(document_request, attachment_id):
+    try:
+        return document_request.attachments.get(pk=attachment_id)
+    except RequestAttachment.DoesNotExist as exc:
+        raise ValidationError("That attachment was not found on this request.") from exc
 
 
 def _run_workflow(operation):

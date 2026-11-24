@@ -1,5 +1,20 @@
+from pathlib import Path
+
 from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
+from django.core.exceptions import ValidationError
 from django.db import models
+
+ALLOWED_AVATAR_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
+
+
+def validate_avatar(uploaded_file):
+    extension = Path(uploaded_file.name).suffix.lower()
+    if extension not in ALLOWED_AVATAR_EXTENSIONS:
+        raise ValidationError("Upload a JPEG, PNG, or WebP image.")
+    size = getattr(uploaded_file, "size", None)
+    if size is not None and size > MAX_AVATAR_BYTES:
+        raise ValidationError("Profile photo must be 2 MB or smaller.")
 
 
 class UserManager(DjangoUserManager):
@@ -21,6 +36,11 @@ class User(AbstractUser):
         max_length=32,
         choices=Role.choices,
         default=Role.STUDENT,
+    )
+    avatar = models.ImageField(
+        upload_to="avatars/%Y/%m/",
+        blank=True,
+        validators=[validate_avatar],
     )
 
     objects = UserManager()

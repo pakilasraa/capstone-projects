@@ -27,7 +27,11 @@ class DocumentType(models.Model):
 
 
 class DocumentRequirement(models.Model):
-    """One requirement the student must satisfy for a document type."""
+    """One requirement the student must satisfy for a document type.
+
+    Prefer deactivating requirements that already appear on submitted requests
+    instead of deleting them, so historical attachments keep their link.
+    """
 
     document_type = models.ForeignKey(
         DocumentType,
@@ -36,6 +40,7 @@ class DocumentRequirement(models.Model):
     )
     description = models.CharField(max_length=255)
     is_mandatory = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:

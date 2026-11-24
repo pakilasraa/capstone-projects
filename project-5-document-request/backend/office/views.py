@@ -1,18 +1,22 @@
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q
-from django.db.models.functions import TruncMonth
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from accounts.models import User
+from accounts.models import StudentProfile, User
 from catalog.models import DocumentRequirement, DocumentType
 from docrequests.models import DocumentRequest
+from docrequests.stats import build_request_stats
 from docrequests.workflow import assign_staff, change_status, record_release
 from office.forms import (
     AssignForm,
@@ -23,6 +27,7 @@ from office.forms import (
     RequirementForm,
     StaffCreateForm,
     StaffEditForm,
+    _active_admin_count,
 )
 
 NEXT_STATUS_LABELS = {
@@ -74,74 +79,8 @@ def visible_requests(user):
     return queryset.filter(assigned_to=user)
 
 
-def _format_duration(duration):
-    if duration is None:
-        return "No completed requests yet"
-    total_minutes = int(duration.total_seconds() // 60)
-    days, minutes = divmod(total_minutes, 60 * 24)
-    hours, minutes = divmod(minutes, 60)
-    parts = []
-    if days:
-        parts.append(f"{days} day{'s' if days != 1 else ''}")
-    if hours:
-        parts.append(f"{hours} hour{'s' if hours != 1 else ''}")
-    if minutes or not parts:
-        parts.append(f"{minutes} minute{'s' if minutes != 1 else ''}")
-    return ", ".join(parts)
-
-
 def _dashboard_numbers(queryset):
-    completed = queryset.filter(status=DocumentRequest.Status.RELEASED)
-    average = completed.annotate(
-        turnaround=ExpressionWrapper(
-            F("release_record__released_at") - F("submitted_at"),
-            output_field=DurationField(),
-        )
-    ).aggregate(average=Avg("turnaround"))["average"]
-    counts = {
-        status: queryset.filter(status=status).count()
-        for status, _label in DocumentRequest.Status.choices
-    }
-    status_rows = [
-        {"code": code, "label": label, "count": counts[code]}
-        for code, label in DocumentRequest.Status.choices
-    ]
-    by_type = list(
-        queryset.values("document_type__code", "document_type__name")
-        .annotate(total=Count("id"))
-        .order_by("-total")
-    )
-    months = [
-        row
-        for row in queryset.annotate(month=TruncMonth("submitted_at"))
-        .values("month")
-        .annotate(total=Count("id"))
-        .order_by("month")
-        if row["month"]
-    ]
-    return {
-        "volume": queryset.count(),
-        "pending": queryset.exclude(
-            status__in=[
-                DocumentRequest.Status.RELEASED,
-                DocumentRequest.Status.REJECTED,
-            ]
-        ).count(),
-        "completed": counts[DocumentRequest.Status.RELEASED],
-        "rejected": counts[DocumentRequest.Status.REJECTED],
-        "counts": counts,
-        "status_rows": status_rows,
-        "type_rows": by_type,
-        "turnaround": _format_duration(average),
-        "chart": {
-            "status_labels": [row["label"] for row in status_rows],
-            "status_counts": [row["count"] for row in status_rows],
-            "type_labels": [row["document_type__code"] or "Document" for row in by_type],
-            "type_counts": [row["total"] for row in by_type],
-            "month_labels": [row["month"].strftime("%b %Y") for row in months],
-            "month_counts": [row["total"] for row in months],
-        },
-    }
+    return build_request_stats(queryset)
 
 
 @require_http_methods(["GET", "POST"])
@@ -301,99 +240,441 @@ def _apply_office_action(request, document_request, action):
     raise ValidationError("That action is not available.")
 
 
+def _next_requirement_sort_order(document_type):
+    last = document_type.requirements.order_by("-sort_order", "-id").first()
+    return (last.sort_order + 1) if last else 1
+
+
+def _swap_requirement_order(requirement, direction):
+    siblings = list(requirement.document_type.requirements.order_by("sort_order", "id"))
+    index = next((i for i, item in enumerate(siblings) if item.pk == requirement.pk), None)
+    if index is None:
+        return False
+    target = index - 1 if direction == "up" else index + 1
+    if target < 0 or target >= len(siblings):
+        return False
+    other = siblings[target]
+    requirement.sort_order, other.sort_order = other.sort_order, requirement.sort_order
+    if requirement.sort_order == other.sort_order:
+        requirement.sort_order = index + 1
+        other.sort_order = target + 1
+    requirement.save(update_fields=["sort_order"])
+    other.save(update_fields=["sort_order"])
+    return True
+
+
 @office_required
 def catalog_list(request):
-    form = DocumentTypeForm()
+    add_form = DocumentTypeForm()
+    edit_form = None
     requirement_form = RequirementForm()
+    open_modal = ""
+    manage_type_id = None
+    edit_type_id = None
+    edit_requirement_id = None
+    view_type_id = None
+
+    if request.method == "GET":
+        open_modal = request.GET.get("modal", "")
+        manage_type_id = request.GET.get("manage")
+        edit_type_id = request.GET.get("edit")
+        edit_requirement_id = request.GET.get("edit_requirement")
+        view_type_id = request.GET.get("view")
+
     if request.method == "POST":
         if not request.user.is_administrator:
             messages.error(request, "Only an administrator can change the catalog.")
             return redirect("office:catalog")
-        if request.POST.get("action") == "requirement":
+
+        action = request.POST.get("action", "")
+
+        if action == "create_type":
+            add_form = DocumentTypeForm(request.POST)
+            if add_form.is_valid():
+                DocumentType.objects.create(**add_form.cleaned_data)
+                messages.success(request, "Document type saved.")
+                return redirect("office:catalog")
+            open_modal = "add-type"
+
+        elif action == "update_type":
+            document_type = get_object_or_404(DocumentType, pk=request.POST.get("document_type_id"))
+            edit_form = DocumentTypeForm(request.POST, instance=document_type)
+            if edit_form.is_valid():
+                for field, value in edit_form.cleaned_data.items():
+                    setattr(document_type, field, value)
+                document_type.save()
+                messages.success(request, "Document type updated.")
+                return redirect("office:catalog")
+            open_modal = "edit-type"
+            edit_type_id = str(document_type.pk)
+
+        elif action == "toggle_type":
+            document_type = get_object_or_404(DocumentType, pk=request.POST.get("document_type_id"))
+            document_type.is_active = not document_type.is_active
+            document_type.save(update_fields=["is_active", "updated_at"])
+            state = "activated" if document_type.is_active else "deactivated"
+            messages.success(request, f"{document_type.code} {state}.")
+            return redirect("office:catalog")
+
+        elif action == "create_requirement":
+            document_type = get_object_or_404(DocumentType, pk=request.POST.get("document_type_id"))
             requirement_form = RequirementForm(request.POST)
-            document_type = get_object_or_404(DocumentType, pk=request.POST.get("document_type"))
             if requirement_form.is_valid():
                 DocumentRequirement.objects.create(
                     document_type=document_type,
+                    sort_order=_next_requirement_sort_order(document_type),
                     **requirement_form.cleaned_data,
                 )
                 messages.success(request, "Requirement added.")
-                return redirect("office:catalog")
+                return redirect(f"{reverse('office:catalog')}?manage={document_type.pk}&modal=manage")
+            open_modal = "manage"
+            manage_type_id = str(document_type.pk)
+
+        elif action == "update_requirement":
+            requirement = get_object_or_404(
+                DocumentRequirement,
+                pk=request.POST.get("requirement_id"),
+            )
+            requirement_form = RequirementForm(request.POST, instance=requirement)
+            if requirement_form.is_valid():
+                for field, value in requirement_form.cleaned_data.items():
+                    setattr(requirement, field, value)
+                requirement.save()
+                messages.success(request, "Requirement updated.")
+                return redirect(
+                    f"{reverse('office:catalog')}?manage={requirement.document_type_id}&modal=manage"
+                )
+            open_modal = "edit-req"
+            manage_type_id = str(requirement.document_type_id)
+            edit_requirement_id = str(requirement.pk)
+
+        elif action == "deactivate_requirement":
+            requirement = get_object_or_404(
+                DocumentRequirement,
+                pk=request.POST.get("requirement_id"),
+            )
+            requirement.is_active = False
+            requirement.save(update_fields=["is_active"])
+            messages.success(request, f"“{requirement.description}” deactivated.")
+            return redirect(
+                f"{reverse('office:catalog')}?manage={requirement.document_type_id}&modal=manage"
+            )
+
+        elif action == "activate_requirement":
+            requirement = get_object_or_404(
+                DocumentRequirement,
+                pk=request.POST.get("requirement_id"),
+            )
+            requirement.is_active = True
+            requirement.save(update_fields=["is_active"])
+            messages.success(request, f"“{requirement.description}” activated.")
+            return redirect(
+                f"{reverse('office:catalog')}?manage={requirement.document_type_id}&modal=manage"
+            )
+
+        elif action == "delete_requirement":
+            requirement = get_object_or_404(
+                DocumentRequirement,
+                pk=request.POST.get("requirement_id"),
+            )
+            document_type_id = requirement.document_type_id
+            if requirement.attachments.exists():
+                requirement.is_active = False
+                requirement.save(update_fields=["is_active"])
+                messages.warning(
+                    request,
+                    f"“{requirement.description}” is linked to existing requests, "
+                    "so it was deactivated instead of deleted.",
+                )
+            else:
+                label = requirement.description
+                requirement.delete()
+                messages.success(request, f"“{label}” deleted.")
+            return redirect(f"{reverse('office:catalog')}?manage={document_type_id}&modal=manage")
+
+        elif action == "move_requirement":
+            requirement = get_object_or_404(
+                DocumentRequirement,
+                pk=request.POST.get("requirement_id"),
+            )
+            direction = request.POST.get("direction", "")
+            if _swap_requirement_order(requirement, direction):
+                messages.success(request, "Requirement order updated.")
+            return redirect(
+                f"{reverse('office:catalog')}?manage={requirement.document_type_id}&modal=manage"
+            )
+
         else:
-            form = DocumentTypeForm(request.POST)
-            if form.is_valid():
-                DocumentType.objects.create(**form.cleaned_data)
-                messages.success(request, "Document type saved.")
-                return redirect("office:catalog")
+            messages.error(request, "That catalog action is not available.")
+            return redirect("office:catalog")
+
+    document_types = DocumentType.objects.prefetch_related("requirements")
+    edit_instance = None
+    if edit_type_id:
+        edit_instance = DocumentType.objects.filter(pk=edit_type_id).first()
+        if edit_instance is not None and edit_form is None:
+            edit_form = DocumentTypeForm(instance=edit_instance)
+
+    manage_instance = None
+    if manage_type_id:
+        manage_instance = (
+            DocumentType.objects.prefetch_related("requirements")
+            .filter(pk=manage_type_id)
+            .first()
+        )
+
+    view_instance = None
+    if view_type_id:
+        view_instance = (
+            DocumentType.objects.prefetch_related("requirements")
+            .filter(pk=view_type_id)
+            .first()
+        )
+
+    edit_requirement = None
+    if edit_requirement_id:
+        edit_requirement = DocumentRequirement.objects.filter(pk=edit_requirement_id).first()
+
     return render(
         request,
         "office/catalog_list.html",
         {
-            "document_types": DocumentType.objects.prefetch_related("requirements"),
-            "form": form,
+            "document_types": document_types,
+            "add_form": add_form,
+            "edit_form": edit_form,
             "requirement_form": requirement_form,
+            "open_modal": open_modal,
+            "edit_instance": edit_instance,
+            "manage_instance": manage_instance,
+            "view_instance": view_instance,
+            "edit_requirement": edit_requirement,
         },
     )
+
+
+def _people_list_url(params):
+    query = {}
+    for key in ("q", "role", "status", "sort", "page"):
+        value = (params.get(key) or "").strip()
+        if not value:
+            continue
+        if key == "sort" and value == "name":
+            continue
+        query[key] = value
+    if query:
+        return f"{reverse('office:people')}?{urlencode(query)}"
+    return reverse("office:people")
+
+
+def _people_filter_params(source):
+    # Prefer filter_* keys on POST so they do not collide with account form fields.
+    def pick(*keys):
+        for key in keys:
+            value = source.get(key)
+            if value is not None and str(value).strip() != "":
+                return str(value).strip()
+        return ""
+
+    sort = pick("filter_sort", "sort") or "name"
+    return {
+        "q": pick("filter_q", "q"),
+        "role": pick("filter_role"),
+        "status": pick("filter_status", "status"),
+        "sort": sort,
+        "page": pick("filter_page", "page"),
+    }
+
+
+def _people_queryset(filters):
+    queryset = User.objects.select_related("student_profile")
+    query = filters["q"]
+    if query:
+        queryset = queryset.filter(
+            Q(username__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(email__icontains=query)
+            | Q(student_profile__student_number__icontains=query)
+            | Q(student_profile__contact_number__icontains=query)
+        )
+    role = filters["role"]
+    if role in {choice.value for choice in User.Role}:
+        queryset = queryset.filter(role=role)
+    status = filters["status"]
+    if status == "active":
+        queryset = queryset.filter(is_active=True)
+    elif status == "inactive":
+        queryset = queryset.filter(is_active=False)
+
+    sort = filters["sort"]
+    sort_map = {
+        "name": ("first_name", "last_name", "username"),
+        "username": ("username",),
+        "created": ("-date_joined", "username"),
+        "status": ("-is_active", "first_name", "username"),
+        "role": ("role", "first_name", "username"),
+    }
+    return queryset.order_by(*sort_map.get(sort, sort_map["name"]))
+
+
+def _people_stats():
+    aggregates = User.objects.aggregate(
+        total=Count("id"),
+        students=Count("id", filter=Q(role=User.Role.STUDENT)),
+        staff=Count(
+            "id",
+            filter=Q(
+                role__in=[User.Role.RECORDS_PERSONNEL, User.Role.ADMINISTRATOR]
+            ),
+        ),
+        active=Count("id", filter=Q(is_active=True)),
+        inactive=Count("id", filter=Q(is_active=False)),
+    )
+    return aggregates
 
 
 @administrator_required
 @require_http_methods(["GET", "POST"])
 def people(request):
-    form = StaffCreateForm()
+    create_form = StaffCreateForm()
     edit_user = None
     edit_form = None
-    if request.method == "POST" and request.POST.get("action") == "delete":
-        person = get_object_or_404(User, pk=request.POST.get("user_id"))
-        if person.pk == request.user.pk:
-            messages.error(request, "You cannot delete your own account.")
-            return redirect("office:people")
-        if person.is_administrator and not User.objects.filter(
-            role=User.Role.ADMINISTRATOR,
-        ).exclude(pk=person.pk).exists():
-            messages.error(request, "Keep at least one administrator account.")
-            return redirect("office:people")
-        username = person.username
-        try:
-            person.delete()
-        except ProtectedError:
-            messages.error(
+    view_user = None
+    open_modal = ""
+    filters = _people_filter_params(request.GET)
+
+    if request.method == "POST":
+        action = request.POST.get("action", "create")
+        filters = _people_filter_params(request.POST)
+        list_url = _people_list_url(filters)
+
+        if action == "delete":
+            person = get_object_or_404(User, pk=request.POST.get("user_id"))
+            if person.pk == request.user.pk:
+                messages.error(request, "You cannot delete your own account.")
+                return redirect(list_url)
+            if person.is_administrator and _active_admin_count(exclude_pk=person.pk) == 0:
+                messages.error(request, "Keep at least one administrator account.")
+                return redirect(list_url)
+            username = person.username
+            try:
+                person.delete()
+            except ProtectedError:
+                messages.error(
+                    request,
+                    f"{username} cannot be deleted because this account is part of a "
+                    "document request. Deactivate the account instead.",
+                )
+                return redirect(list_url)
+            messages.success(request, f"Account {username} was deleted.")
+            return redirect(list_url)
+
+        if action == "deactivate":
+            person = get_object_or_404(User, pk=request.POST.get("user_id"))
+            if person.pk == request.user.pk:
+                messages.error(request, "You cannot deactivate your own account.")
+                return redirect(list_url)
+            if person.is_administrator and _active_admin_count(exclude_pk=person.pk) == 0:
+                messages.error(request, "Keep at least one active administrator account.")
+                return redirect(list_url)
+            person.is_active = False
+            person.save(update_fields=["is_active"])
+            messages.success(
                 request,
-                f"{username} cannot be deleted because this account is part of a document request. Open Edit and turn Active off instead.",
+                f"{person.username} was deactivated and can no longer sign in.",
             )
-            return redirect("office:people")
-        messages.success(request, f"Account {username} was deleted.")
-        return redirect("office:people")
-    if request.method == "POST" and request.POST.get("action") == "update":
-        edit_user = get_object_or_404(User, pk=request.POST.get("user_id"))
-        edit_form = StaffEditForm(request.POST, instance_user=edit_user, actor=request.user)
-        if edit_form.is_valid():
-            edit_form.save()
-            messages.success(request, f"Account {edit_user.username} was updated.")
-            return redirect("office:people")
-    elif request.method == "POST":
-        form = StaffCreateForm(request.POST)
-        if form.is_valid():
-            data = form.cleaned_data
-            User.objects.create_user(
-                username=data["username"],
-                password=data["password"],
-                first_name=data["first_name"],
-                last_name=data["last_name"],
-                role=data["role"],
-                is_staff=data["role"] == User.Role.ADMINISTRATOR,
+            return redirect(list_url)
+
+        if action == "activate":
+            person = get_object_or_404(User, pk=request.POST.get("user_id"))
+            person.is_active = True
+            person.save(update_fields=["is_active"])
+            messages.success(request, f"{person.username} was activated.")
+            return redirect(list_url)
+
+        if action == "update":
+            edit_user = get_object_or_404(User, pk=request.POST.get("user_id"))
+            edit_form = StaffEditForm(request.POST, instance_user=edit_user, actor=request.user)
+            if edit_form.is_valid():
+                edit_form.save()
+                messages.success(request, f"Account {edit_user.username} was updated.")
+                return redirect(list_url)
+            open_modal = "edit"
+            filters = _people_filter_params(request.POST)
+
+        elif action == "create":
+            create_form = StaffCreateForm(request.POST)
+            if create_form.is_valid():
+                data = create_form.cleaned_data
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        username=data["username"],
+                        password=data["password"],
+                        first_name=data["first_name"],
+                        last_name=data["last_name"],
+                        email=data.get("email") or "",
+                        role=data["role"],
+                        is_active=bool(data.get("is_active")),
+                        is_staff=data["role"] == User.Role.ADMINISTRATOR,
+                    )
+                    if data["role"] == User.Role.STUDENT:
+                        StudentProfile.objects.create(
+                            user=user,
+                            student_number=data["student_number"].strip(),
+                            program=data["program"].strip(),
+                            year_level=data["year_level"].strip(),
+                            contact_number=data["contact_number"].strip(),
+                        )
+                messages.success(request, f"Account {data['username']} was created.")
+                return redirect(list_url)
+            open_modal = "add"
+        else:
+            messages.error(request, "That people action is not available.")
+            return redirect(list_url)
+
+    if request.method == "GET":
+        # GET list filters use plain q/role/status/sort query params.
+        filters = {
+            "q": (request.GET.get("q") or "").strip(),
+            "role": (request.GET.get("role") or "").strip(),
+            "status": (request.GET.get("status") or "").strip(),
+            "sort": (request.GET.get("sort") or "name").strip() or "name",
+            "page": (request.GET.get("page") or "").strip(),
+        }
+        if request.GET.get("edit"):
+            edit_user = get_object_or_404(User, pk=request.GET.get("edit"))
+            edit_form = StaffEditForm(instance_user=edit_user, actor=request.user)
+            open_modal = "edit"
+        if request.GET.get("view"):
+            view_user = get_object_or_404(
+                User.objects.select_related("student_profile"),
+                pk=request.GET.get("view"),
             )
-            messages.success(request, f"Account {data['username']} was created.")
-            return redirect("office:people")
-    elif request.GET.get("edit"):
-        edit_user = get_object_or_404(User, pk=request.GET.get("edit"))
-        edit_form = StaffEditForm(instance_user=edit_user, actor=request.user)
+            open_modal = "view"
+        if request.GET.get("modal") == "add":
+            open_modal = "add"
+
+    users = _people_queryset(filters)
+    paginator = Paginator(users, 12)
+    page_obj = paginator.get_page(filters["page"] or 1)
+
     return render(
         request,
         "office/people.html",
         {
-            "form": form,
+            "create_form": create_form,
             "edit_form": edit_form,
             "edit_user": edit_user,
-            "users": User.objects.order_by("role", "username"),
+            "view_user": view_user,
+            "open_modal": open_modal,
+            "users": page_obj.object_list,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "filters": filters,
+            "stats": _people_stats(),
+            "role_choices": User.Role.choices,
+            "filter_query": urlencode(
+                {key: value for key, value in filters.items() if value and key != "page"}
+            ),
         },
     )

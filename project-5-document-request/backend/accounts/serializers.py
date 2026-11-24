@@ -19,6 +19,7 @@ class StaffUserSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     student_profile = StudentProfileSerializer(read_only=True)
+    photo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -29,8 +30,18 @@ class UserSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "role",
+            "photo_url",
             "student_profile",
         ]
+
+    def get_photo_url(self, user):
+        if not user.avatar:
+            return None
+        request = self.context.get("request")
+        url = user.avatar.url
+        if request is not None:
+            return request.build_absolute_uri(url)
+        return url
 
 
 class RegisterSerializer(serializers.Serializer):

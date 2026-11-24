@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
 from accounts.models import User
-from catalog.models import DocumentType
+from catalog.models import DocumentRequirement, DocumentType
 
 PASSWORD = "Request-pass-123"
 
@@ -80,3 +80,25 @@ class CatalogApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_students_only_see_active_requirements(self):
+        coe = DocumentType.objects.get(code="COE")
+        DocumentRequirement.objects.create(
+            document_type=coe,
+            description="Retired proof",
+            is_mandatory=False,
+            is_active=False,
+            sort_order=99,
+        )
+        self.client.force_authenticate(self.student)
+        response = self.client.get("/api/catalog/document-types/")
+        enrollment = next(item for item in response.data["results"] if item["code"] == "COE")
+        descriptions = [item["description"] for item in enrollment["requirements"]]
+        self.assertIn("Valid school ID", descriptions)
+        self.assertNotIn("Retired proof", descriptions)
+
+        self.client.force_authenticate(self.admin)
+        admin_view = self.client.get("/api/catalog/document-types/")
+        admin_coe = next(item for item in admin_view.data["results"] if item["code"] == "COE")
+        admin_descriptions = [item["description"] for item in admin_coe["requirements"]]
+        self.assertIn("Retired proof", admin_descriptions)

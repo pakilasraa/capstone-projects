@@ -1,0 +1,78 @@
+<div class="people-form-section">
+  <h4 class="catalog-subtitle">Profile</h4>
+  <div class="grid grid-cols-12 gap-x-4">
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>
+      {{ form.first_name }}
+      {% for error in form.first_name.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>
+      {{ form.last_name }}
+      {% for error in form.last_name.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
+      {{ form.email }}
+      {% for error in form.email.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    {% if form.role %}
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.role.id_for_label }}">Role</label>
+      {{ form.role }}
+      {% for error in form.role.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="md:col-span-6 col-span-12 field flex items-end">
+      <label class="form-check flex items-center gap-2 mb-2" for="{{ form.is_active.id_for_label }}">
+        {{ form.is_active }} <span>Active</span>
+      </label>
+      {% for error in form.is_active.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if form.student_number %}
+<div class="people-form-section">
+  <h4 class="catalog-subtitle">Student details</h4>
+  <div class="grid grid-cols-12 gap-x-4">
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.student_number.id_for_label }}">Student number</label>
+      {{ form.student_number }}
+      {% for error in form.student_number.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.contact_number.id_for_label }}">Contact number</label>
+      {{ form.contact_number }}
+      {% for error in form.contact_number.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.program.id_for_label }}">Program</label>
+      {{ form.program }}
+      {% for error in form.program.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.year_level.id_for_label }}">Year level</label>
+      {{ form.year_level }}
+      {% for error in form.year_level.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="people-form-section">
+  <h4 class="catalog-subtitle">Password</h4>
+  <p class="catalog-hint">Leave blank to keep the current password.</p>
+  <div class="grid grid-cols-12 gap-x-4">
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.password.id_for_label }}">New password</label>
+      {{ form.password }}
+      {% for error in form.password.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="md:col-span-6 col-span-12 field">
+      <label class="form-label" for="{{ form.password_confirm.id_for_label }}">Confirm new password</label>
+      {{ form.password_confirm }}
+      {% for error in form.password_confirm.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+  </div>
+</div>

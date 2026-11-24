@@ -32,6 +32,37 @@ class StudentProfile {
       };
 }
 
+class StaffMember {
+  const StaffMember({
+    required this.id,
+    required this.username,
+    required this.firstName,
+    required this.lastName,
+    required this.role,
+  });
+
+  final int id;
+  final String username;
+  final String firstName;
+  final String lastName;
+  final String role;
+
+  String get displayName {
+    final name = '$firstName $lastName'.trim();
+    return name.isEmpty ? username : '$name ($username)';
+  }
+
+  factory StaffMember.fromJson(Map<String, dynamic> json) {
+    return StaffMember(
+      id: json['id'] as int,
+      username: json['username'] as String? ?? '',
+      firstName: json['first_name'] as String? ?? '',
+      lastName: json['last_name'] as String? ?? '',
+      role: json['role'] as String? ?? '',
+    );
+  }
+}
+
 class AppUser {
   const AppUser({
     required this.id,
@@ -40,6 +71,7 @@ class AppUser {
     required this.lastName,
     required this.role,
     this.email = '',
+    this.photoUrl,
     this.profile,
   });
 
@@ -49,20 +81,40 @@ class AppUser {
   final String lastName;
   final String role;
   final String email;
+  final String? photoUrl;
   final StudentProfile? profile;
 
   bool get isStudent => role == 'student';
   bool get isRecordsPersonnel => role == 'records_personnel';
   bool get isAdministrator => role == 'administrator';
   bool get canProcessRequests => isRecordsPersonnel || isAdministrator;
+  bool get hasPhoto => photoUrl != null && photoUrl!.trim().isNotEmpty;
 
   String get displayName {
     final name = '$firstName $lastName'.trim();
     return name.isEmpty ? username : name;
   }
 
+  AppUser copyWith({
+    String? photoUrl,
+    bool clearPhoto = false,
+    StudentProfile? profile,
+  }) {
+    return AppUser(
+      id: id,
+      username: username,
+      firstName: firstName,
+      lastName: lastName,
+      role: role,
+      email: email,
+      photoUrl: clearPhoto ? null : (photoUrl ?? this.photoUrl),
+      profile: profile ?? this.profile,
+    );
+  }
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     final profile = json['student_profile'];
+    final photo = json['photo_url'];
     return AppUser(
       id: json['id'] as int,
       username: json['username'] as String? ?? '',
@@ -70,6 +122,7 @@ class AppUser {
       lastName: json['last_name'] as String? ?? '',
       role: json['role'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      photoUrl: photo is String && photo.trim().isNotEmpty ? photo.trim() : null,
       profile: profile is Map<String, dynamic> ? StudentProfile.fromJson(profile) : null,
     );
   }
@@ -81,6 +134,7 @@ class AppUser {
         'last_name': lastName,
         'role': role,
         'email': email,
+        'photo_url': photoUrl,
         'student_profile': profile?.toJson(),
       };
 }
@@ -184,12 +238,16 @@ class RequestAttachment {
     required this.file,
     required this.originalName,
     required this.uploadedAt,
+    this.requirementId,
+    this.requirementDescription,
   });
 
   final int id;
   final String file;
   final String originalName;
   final DateTime uploadedAt;
+  final int? requirementId;
+  final String? requirementDescription;
 
   factory RequestAttachment.fromJson(Map<String, dynamic> json) {
     return RequestAttachment(
@@ -197,6 +255,8 @@ class RequestAttachment {
       file: json['file'] as String? ?? '',
       originalName: json['original_name'] as String? ?? 'Attachment',
       uploadedAt: DateTime.parse(json['uploaded_at'] as String),
+      requirementId: json['requirement_id'] as int?,
+      requirementDescription: json['requirement_description'] as String?,
     );
   }
 }
@@ -270,6 +330,7 @@ class DocumentRequestDetail extends RequestSummary {
     required this.events,
     required this.release,
     required this.documentType,
+    required this.canEditAttachments,
   });
 
   final String rejectionReason;
@@ -278,8 +339,9 @@ class DocumentRequestDetail extends RequestSummary {
   final List<WorkflowEvent> events;
   final ReleaseInfo? release;
   final DocumentType? documentType;
+  final bool canEditAttachments;
 
-  bool get canAddFiles => status == 'submitted' || status == 'under_verification';
+  bool get canAddFiles => canEditAttachments;
 
   factory DocumentRequestDetail.fromJson(Map<String, dynamic> json) {
     final summary = RequestSummary.fromJson(json);
@@ -287,6 +349,7 @@ class DocumentRequestDetail extends RequestSummary {
     final release = json['release'];
     final attachments = json['attachments'];
     final events = json['events'];
+    final canEdit = json['can_edit_attachments'];
     return DocumentRequestDetail(
       id: summary.id,
       requestNumber: summary.requestNumber,
@@ -307,6 +370,9 @@ class DocumentRequestDetail extends RequestSummary {
       events: events is List
           ? events.whereType<Map<String, dynamic>>().map(WorkflowEvent.fromJson).toList()
           : const [],
+      canEditAttachments: canEdit is bool
+          ? canEdit
+          : summary.status == 'submitted' || summary.status == 'under_verification',
     );
   }
 }
@@ -320,6 +386,7 @@ class AppNotification {
     required this.requestId,
     required this.requestNumber,
     required this.createdAt,
+    this.kind = '',
   });
 
   final int id;
@@ -329,6 +396,7 @@ class AppNotification {
   final int? requestId;
   final String? requestNumber;
   final DateTime createdAt;
+  final String kind;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
@@ -339,6 +407,7 @@ class AppNotification {
       requestId: json['request'] as int?,
       requestNumber: json['request_number'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
+      kind: json['kind'] as String? ?? '',
     );
   }
 }
@@ -372,6 +441,22 @@ String formatWhen(DateTime value) {
   final minute = local.minute.toString().padLeft(2, '0');
   final suffix = local.hour >= 12 ? 'PM' : 'AM';
   return '${months[local.month - 1]} ${local.day}, ${local.year}, $hour:$minute $suffix';
+}
+
+DateTime _dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
+
+/// Groups notifications into Today / Yesterday / Earlier by local date.
+String notificationGroupLabel(DateTime createdAt, {DateTime? now}) {
+  final local = createdAt.toLocal();
+  final today = _dateOnly((now ?? DateTime.now()).toLocal());
+  final day = _dateOnly(local);
+  if (day == today) {
+    return 'Today';
+  }
+  if (day == today.subtract(const Duration(days: 1))) {
+    return 'Yesterday';
+  }
+  return 'Earlier';
 }
 
 String resolveFileUrl(String baseUrl, String file) {

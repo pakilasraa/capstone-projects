@@ -2,41 +2,96 @@
 {% load static %}
 {% block title %}Dashboard · Records office{% endblock %}
 {% block content %}
-<div class="md:flex block items-center justify-between my-6 page-header-breadcrumb">
+<div class="md:flex block items-center justify-between page-header-breadcrumb">
   <div>
-    <h5 class="page-title text-[1.3125rem] font-medium mb-0">Dashboard</h5>
-    <p class="text-textmuted mb-0 text-[0.8rem]">
-      {% if request.user.is_administrator %}These numbers cover every document request.{% else %}These numbers cover the requests assigned to you.{% endif %}
+    <h5 class="page-title mb-0">Dashboard</h5>
+    <p class="page-lede">
+      {% if request.user.is_administrator %}
+        Overview of every request in the office.
+      {% else %}
+        Overview of the requests assigned to you.
+      {% endif %}
     </p>
   </div>
 </div>
-<div class="grid grid-cols-12 gap-x-6">
-  <div class="xxl:col-span-2 xl:col-span-4 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Total document requests</p><h4 class="font-semibold text-[1.5rem] mb-0">{{ numbers.volume }}</h4></div></div>
+
+<p class="section-label">Analytics overview</p>
+<div class="kpi-grid">
+  <div class="kpi-card kpi-card--total">
+    <div class="kpi-top">
+      <div>
+        <p class="kpi-label">Total document requests</p>
+        <p class="kpi-hint">All statuses</p>
+      </div>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-file-list-3-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ numbers.volume }}</p>
   </div>
-  <div class="xxl:col-span-2 xl:col-span-4 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Pending</p><h4 class="font-semibold text-[1.5rem] mb-0">{{ numbers.pending }}</h4></div></div>
+  <div class="kpi-card kpi-card--open">
+    <div class="kpi-top">
+      <div>
+        <p class="kpi-label">Pending</p>
+        <p class="kpi-hint">Open / unfinished</p>
+      </div>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-time-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ numbers.pending }}</p>
   </div>
-  <div class="xxl:col-span-2 xl:col-span-4 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Under verification</p><h4 class="font-semibold text-[1.5rem] mb-0">{{ numbers.counts.under_verification }}</h4></div></div>
+  <div class="kpi-card kpi-card--verify">
+    <div class="kpi-top">
+      <div>
+        <p class="kpi-label">Under verification</p>
+        <p class="kpi-hint">Stage count</p>
+      </div>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-search-eye-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ numbers.counts.under_verification }}</p>
   </div>
-  <div class="xxl:col-span-2 xl:col-span-4 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Being processed</p><h4 class="font-semibold text-[1.5rem] mb-0">{{ numbers.counts.for_processing }}</h4></div></div>
+  <div class="kpi-card kpi-card--process">
+    <div class="kpi-top">
+      <div>
+        <p class="kpi-label">Being processed</p>
+        <p class="kpi-hint">Stage count</p>
+      </div>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-settings-3-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ numbers.counts.for_processing }}</p>
   </div>
-  <div class="xxl:col-span-2 xl:col-span-4 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Ready for release</p><h4 class="font-semibold text-[1.5rem] mb-0">{{ numbers.counts.ready_for_release }}</h4></div></div>
+  <div class="kpi-card kpi-card--ready">
+    <div class="kpi-top">
+      <div>
+        <p class="kpi-label">Ready for release</p>
+        <p class="kpi-hint">Stage count</p>
+      </div>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-inbox-unarchive-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ numbers.counts.ready_for_release }}</p>
   </div>
-  <div class="xxl:col-span-2 xl:col-span-4 md:col-span-6 col-span-12">
-    <div class="box"><div class="box-body"><p class="text-textmuted mb-1">Released documents</p><h4 class="font-semibold text-[1.5rem] mb-0">{{ numbers.completed }}</h4></div></div>
+  <div class="kpi-card kpi-card--released">
+    <div class="kpi-top">
+      <div>
+        <p class="kpi-label">Released documents</p>
+        <p class="kpi-hint">Completed</p>
+      </div>
+      <span class="kpi-icon" aria-hidden="true"><i class="ri-checkbox-circle-line"></i></span>
+    </div>
+    <p class="kpi-value">{{ numbers.completed }}</p>
   </div>
 </div>
+
 <div class="grid grid-cols-12 gap-x-6">
   <div class="xl:col-span-5 col-span-12">
     <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">Document requests by status</h4></div>
+      <div class="box-header !border-b">
+        <h4 class="box-title">Requests by status</h4>
+        <p class="box-subtitle">Live counts from the database</p>
+      </div>
       <div class="box-body">
         {% if numbers.volume %}
-          <div id="status-chart" class="chart-box"></div>
+          <div class="chart-layout">
+            <div id="status-chart" class="chart-box chart-box--donut"></div>
+            <ul class="chart-legend" id="status-legend" aria-label="Status legend"></ul>
+          </div>
         {% else %}
           <p class="chart-empty">No requests yet.</p>
         {% endif %}
@@ -45,35 +100,58 @@
   </div>
   <div class="xl:col-span-7 col-span-12">
     <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">Monthly request trends</h4></div>
-      <div class="box-body"><div id="trend-chart" class="chart-box"></div></div>
+      <div class="box-header !border-b">
+        <h4 class="box-title">Monthly request trends</h4>
+        <p class="box-subtitle">Submissions grouped by month</p>
+      </div>
+      <div class="box-body">
+        <div id="trend-chart" class="chart-box chart-box--trend"></div>
+        <p class="chart-empty" id="trend-empty" hidden>Not enough monthly history to chart yet.</p>
+      </div>
     </div>
   </div>
 </div>
+
 <div class="grid grid-cols-12 gap-x-6">
   <div class="xl:col-span-5 col-span-12">
     <div class="box">
       <div class="box-header !border-b">
         <h4 class="box-title">Requests by document type</h4>
-        <p class="text-[.75rem] text-textmuted mb-0">Average turnaround: {{ numbers.turnaround }}</p>
+        <p class="box-subtitle">
+          Average turnaround (submit → release):
+          <strong>{{ numbers.turnaround }}</strong>
+        </p>
       </div>
       <div class="box-body !p-0">
         <div class="table-responsive">
-          <table class="ti-custom-table ti-custom-table-head w-full">
-            <thead><tr><th>Document</th><th>Requests</th><th>Share</th></tr></thead>
+          <table class="office-table">
+            <thead>
+              <tr>
+                <th>Document</th>
+                <th>Requests</th>
+                <th>Share</th>
+              </tr>
+            </thead>
             <tbody>
               {% for row in numbers.type_rows %}
               <tr>
-                <td>{{ row.document_type__code }}<span class="block text-[12px] text-textmuted">{{ row.document_type__name }}</span></td>
-                <td>{{ row.total }}</td>
                 <td>
-                  <div class="ti-main-progress h-2 bg-gray-200">
-                    <div class="ti-main-progress-bar bg-primary" style="width: {% if numbers.volume %}{% widthratio row.total numbers.volume 100 %}{% else %}0{% endif %}%"></div>
+                  <span class="cell-mono">{{ row.document_type__code }}</span>
+                  <span class="cell-muted block">{{ row.document_type__name }}</span>
+                </td>
+                <td class="cell-mono">{{ row.total }}</td>
+                <td>
+                  {% widthratio row.total numbers.volume 100 as share_pct %}
+                  <div class="type-share">
+                    <div class="type-share-bar" aria-hidden="true">
+                      <span style="width: {% if numbers.volume %}{{ share_pct }}{% else %}0{% endif %}%"></span>
+                    </div>
+                    <span class="type-share-pct">{% if numbers.volume %}{{ share_pct }}{% else %}0{% endif %}%</span>
                   </div>
                 </td>
               </tr>
               {% empty %}
-              <tr><td colspan="3">No requests yet.</td></tr>
+              <tr><td colspan="3" class="text-textmuted">No requests yet.</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -83,21 +161,41 @@
   </div>
   <div class="xl:col-span-7 col-span-12">
     <div class="box">
-      <div class="box-header !border-b"><h4 class="box-title">Pending verification queue</h4></div>
+      <div class="box-header !border-b">
+        <h4 class="box-title">Pending verification queue</h4>
+        <p class="box-subtitle">Requests currently under verification</p>
+      </div>
       <div class="box-body !p-0">
         <div class="table-responsive">
-          <table class="ti-custom-table ti-custom-table-head w-full">
-            <thead><tr><th>Number</th><th>Student</th><th>Document</th><th>Submitted</th></tr></thead>
+          <table class="office-table">
+            <thead>
+              <tr>
+                <th>Number</th>
+                <th>Student</th>
+                <th>Document</th>
+                <th>Status</th>
+              </tr>
+            </thead>
             <tbody>
               {% for item in pending_queue %}
-              <tr>
-                <td><a href="{% url 'office:request_detail' item.pk %}">{{ item.request_number }}</a></td>
-                <td>{{ item.student.username }}</td>
-                <td>{{ item.document_type.code }}</td>
-                <td>{{ item.submitted_at|date:"M j, Y" }}</td>
+              <tr class="office-row-link" onclick="window.location='{% url 'office:request_detail' item.pk %}'">
+                <td><a class="req-number" href="{% url 'office:request_detail' item.pk %}">{{ item.request_number }}</a></td>
+                <td>
+                  <div class="cell-ellipsis" title="{{ item.student.get_full_name|default:item.student.username }}">
+                    {{ item.student.get_full_name|default:item.student.username }}
+                  </div>
+                </td>
+                <td>
+                  <span class="cell-mono">{{ item.document_type.code }}</span>
+                  <span class="cell-muted block">{{ item.document_type.name }}</span>
+                </td>
+                <td>
+                  {% include "office/_status.html" with code=item.status label=item.get_status_display %}
+                  <span class="cell-muted block">{{ item.submitted_at|date:"M j, Y" }}</span>
+                </td>
               </tr>
               {% empty %}
-              <tr><td colspan="4">No requests are waiting for verification.</td></tr>
+              <tr><td colspan="4" class="text-textmuted">No requests are waiting for verification.</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -106,23 +204,42 @@
     </div>
   </div>
 </div>
+
 <div class="box">
-  <div class="box-header !border-b"><h4 class="box-title">Recent document requests</h4></div>
+  <div class="box-header !border-b">
+        <h4 class="box-title">Recent requests</h4>
+    <p class="box-subtitle">Latest eight submissions</p>
+  </div>
   <div class="box-body !p-0">
     <div class="table-responsive">
-      <table class="ti-custom-table ti-custom-table-head w-full">
-        <thead><tr><th>Number</th><th>Student</th><th>Document</th><th>Status</th><th>Submitted</th></tr></thead>
+      <table class="office-table">
+        <thead>
+          <tr>
+            <th>Number</th>
+            <th>Student</th>
+            <th>Document</th>
+            <th>Status</th>
+            <th>Submitted</th>
+          </tr>
+        </thead>
         <tbody>
           {% for item in recent %}
-          <tr>
-            <td><a href="{% url 'office:request_detail' item.pk %}">{{ item.request_number }}</a></td>
-            <td>{{ item.student.username }}</td>
-            <td>{{ item.document_type.code }}</td>
+          <tr class="office-row-link" onclick="window.location='{% url 'office:request_detail' item.pk %}'">
+            <td><a class="req-number" href="{% url 'office:request_detail' item.pk %}">{{ item.request_number }}</a></td>
+            <td>
+              <div class="cell-ellipsis" title="{{ item.student.get_full_name|default:item.student.username }}">
+                {{ item.student.get_full_name|default:item.student.username }}
+              </div>
+            </td>
+            <td>
+              <span class="cell-mono">{{ item.document_type.code }}</span>
+              <span class="cell-muted block">{{ item.document_type.name }}</span>
+            </td>
             <td>{% include "office/_status.html" with code=item.status label=item.get_status_display %}</td>
-            <td>{{ item.submitted_at|date:"M j, Y, g:i a" }}</td>
+            <td class="cell-muted">{{ item.submitted_at|date:"M j, Y" }}<br>{{ item.submitted_at|date:"g:i a" }}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="5">No requests yet.</td></tr>
+          <tr><td colspan="5" class="text-textmuted">No requests yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>

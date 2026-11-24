@@ -8,8 +8,8 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 
 from accounts.models import User
-from catalog.models import DocumentType
-from docrequests.models import DocumentRequest, validate_attachment
+from catalog.models import DocumentRequirement, DocumentType
+from docrequests.models import DocumentRequest, RequestAttachment, validate_attachment
 from docrequests.workflow import assign_staff, change_status, record_release, submit_request
 
 PASSWORD = "Request-pass-123"
@@ -151,6 +151,56 @@ class RequestWorkflowTests(TestCase):
                 copies=1,
                 purpose="Enrollment",
             )
+
+    def test_accept_for_processing_requires_mandatory_attachments(self):
+        DocumentRequirement.objects.create(
+            document_type=self.document_type,
+            description="Valid school ID",
+            is_mandatory=True,
+            sort_order=1,
+        )
+        DocumentRequirement.objects.create(
+            document_type=self.document_type,
+            description="Registration form",
+            is_mandatory=True,
+            sort_order=2,
+        )
+        request = self._submitted_request()
+        assign_staff(document_request=request, actor=self.admin, assignee=self.staff)
+        change_status(
+            document_request=request,
+            actor=self.staff,
+            new_status=DocumentRequest.Status.UNDER_VERIFICATION,
+        )
+        with self.assertRaises(ValidationError):
+            change_status(
+                document_request=request,
+                actor=self.staff,
+                new_status=DocumentRequest.Status.FOR_PROCESSING,
+            )
+        media = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=media):
+                for index in range(2):
+                    RequestAttachment.objects.create(
+                        request=request,
+                        file=SimpleUploadedFile(
+                            f"proof-{index}.pdf",
+                            b"%PDF-1.4",
+                            content_type="application/pdf",
+                        ),
+                        original_name=f"proof-{index}.pdf",
+                        uploaded_by=self.student,
+                    )
+                change_status(
+                    document_request=request,
+                    actor=self.staff,
+                    new_status=DocumentRequest.Status.FOR_PROCESSING,
+                )
+        finally:
+            shutil.rmtree(media, ignore_errors=True)
+        request.refresh_from_db()
+        self.assertEqual(request.status, DocumentRequest.Status.FOR_PROCESSING)
 
     def _submitted_request(self):
         return submit_request(
@@ -316,6 +366,20 @@ class RequestApiTests(APITestCase):
         self.assertEqual(assigned.status_code, 200, assigned.data)
         self.assertEqual(assigned.data["assigned_to_username"], "records")
 
+        self.client.force_authenticate(self.student)
+        for index in range(2):
+            upload = SimpleUploadedFile(
+                f"school-id-{index}.pdf",
+                b"%PDF-1.4",
+                content_type="application/pdf",
+            )
+            attached = self.client.post(
+                f"/api/requests/{request_id}/attachments/",
+                {"file": upload},
+                format="multipart",
+            )
+            self.assertEqual(attached.status_code, 201, attached.data)
+
         self.client.force_authenticate(self.staff)
         skipped = self.client.post(
             f"/api/requests/{request_id}/status/",
@@ -400,3 +464,103 @@ class RequestApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_staff_can_read_request_reports(self):
+        self._submit(self.student)
+        self.client.force_authenticate(self.student)
+        denied = self.client.get("/api/reports/requests/")
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/reports/requests/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["volume"], 1)
+        self.assertEqual(response.data["scope"], "all")
+        self.assertIn("turnaround", response.data)
+        self.assertIn("chart", response.data)
+
+    def test_student_can_replace_and_remove_own_attachment(self):
+        self.client.force_authenticate(self.student)
+        created = self.client.post(
+            "/api/requests/",
+            {
+                "document_type": self.document_type.id,
+                "copies": 1,
+                "purpose": "Correcting a file",
+            },
+            format="json",
+        )
+        request_id = created.data["id"]
+        first = SimpleUploadedFile("first.pdf", b"%PDF-1.4", content_type="application/pdf")
+        attached = self.client.post(
+            f"/api/requests/{request_id}/attachments/",
+            {"file": first},
+            format="multipart",
+        )
+        self.assertEqual(attached.status_code, 201, attached.data)
+        attachment_id = attached.data["id"]
+
+        replacement = SimpleUploadedFile("second.pdf", b"%PDF-1.5", content_type="application/pdf")
+        replaced = self.client.post(
+            f"/api/requests/{request_id}/attachments/{attachment_id}/replace/",
+            {"file": replacement},
+            format="multipart",
+        )
+        self.assertEqual(replaced.status_code, 200, replaced.data)
+        self.assertEqual(replaced.data["original_name"], "second.pdf")
+        self.assertEqual(RequestAttachment.objects.filter(request_id=request_id).count(), 1)
+
+        removed = self.client.post(
+            f"/api/requests/{request_id}/attachments/{attachment_id}/remove/",
+            {},
+            format="json",
+        )
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(RequestAttachment.objects.filter(request_id=request_id).count(), 0)
+        detail = self.client.get(f"/api/requests/{request_id}/")
+        actions = [event["action"] for event in detail.data["events"]]
+        self.assertIn("attachment_added", actions)
+        self.assertIn("attachment_replaced", actions)
+        self.assertIn("attachment_removed", actions)
+
+    def test_student_cannot_edit_attachments_after_processing(self):
+        DocumentRequirement.objects.filter(document_type=self.document_type).delete()
+        request_id = self._submit(self.student)
+        self.client.force_authenticate(self.student)
+        upload = SimpleUploadedFile("school-id.pdf", b"%PDF-1.4", content_type="application/pdf")
+        attached = self.client.post(
+            f"/api/requests/{request_id}/attachments/",
+            {"file": upload},
+            format="multipart",
+        )
+        self.assertEqual(attached.status_code, 201, attached.data)
+        attachment_id = attached.data["id"]
+
+        self.client.force_authenticate(self.admin)
+        assigned = self.client.post(
+            f"/api/requests/{request_id}/assign/",
+            {"assignee": self.staff.id},
+            format="json",
+        )
+        self.assertEqual(assigned.status_code, 200, assigned.data)
+        self.client.force_authenticate(self.staff)
+        verifying = self.client.post(
+            f"/api/requests/{request_id}/status/",
+            {"status": "under_verification", "notes": ""},
+            format="json",
+        )
+        self.assertEqual(verifying.status_code, 200, verifying.data)
+        processing = self.client.post(
+            f"/api/requests/{request_id}/status/",
+            {"status": "for_processing", "notes": ""},
+            format="json",
+        )
+        self.assertEqual(processing.status_code, 200, processing.data)
+        self.assertEqual(processing.data["status"], "for_processing")
+
+        self.client.force_authenticate(self.student)
+        blocked = self.client.post(
+            f"/api/requests/{request_id}/attachments/{attachment_id}/remove/",
+            {},
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, 400)

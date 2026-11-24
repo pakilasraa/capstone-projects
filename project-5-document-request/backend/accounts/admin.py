@@ -13,7 +13,7 @@ class StudentProfileInline(admin.StackedInline):
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
     fieldsets = DjangoUserAdmin.fieldsets + (
-        ("Role", {"fields": ("role",)}),
+        ("Role", {"fields": ("role", "avatar")}),
     )
     add_fieldsets = DjangoUserAdmin.add_fieldsets + (
         ("Role", {"fields": ("role",)}),

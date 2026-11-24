@@ -1,9 +1,9 @@
 {% extends "office/base.html" %}
 {% block title %}Requests · Records office{% endblock %}
 {% block content %}
-<div class="my-6 page-header-breadcrumb">
-  <h5 class="page-title text-[1.3125rem] font-medium mb-1">Document requests</h5>
-  <p class="text-textmuted mb-0">Search by request number, username, or student number.</p>
+<div class="page-header-breadcrumb">
+  <h5 class="page-title mb-0">Requests</h5>
+  <p class="page-lede">Search by request number, username, or student number.</p>
 </div>
 <form class="grid grid-cols-12 gap-3 mb-4" method="get">
   <div class="xl:col-span-6 md:col-span-6 col-span-12">
@@ -24,25 +24,38 @@
 <div class="box">
   <div class="box-body !p-0">
     <div class="table-responsive">
-      <table class="ti-custom-table ti-custom-table-head w-full">
+      <table class="office-table">
         <thead>
-          <tr><th>Number</th><th>Student</th><th>Document</th><th>Status</th><th>Assigned</th><th>Submitted</th></tr>
+          <tr>
+            <th>Number</th>
+            <th>Student</th>
+            <th>Document</th>
+            <th>Status</th>
+            <th>Assigned</th>
+            <th>Submitted</th>
+          </tr>
         </thead>
         <tbody>
           {% for item in requests %}
-          <tr>
+          <tr class="office-row-link" onclick="window.location='{% url 'office:request_detail' item.pk %}'">
             <td><a href="{% url 'office:request_detail' item.pk %}">{{ item.request_number }}</a></td>
             <td>
-              {{ item.student.get_full_name|default:item.student.username }}
-              {% if item.student.student_profile %}<span class="block text-[12px] text-textmuted">{{ item.student.student_profile.student_number }}</span>{% endif %}
+              <div class="cell-ellipsis" title="{{ item.student.get_full_name|default:item.student.username }}">
+                {{ item.student.get_full_name|default:item.student.username }}
+              </div>
+              {% if item.student.student_profile %}
+                <span class="cell-muted">{{ item.student.student_profile.student_number }}</span>
+              {% endif %}
             </td>
-            <td>{{ item.document_type.name }}</td>
+            <td>
+              <span class="cell-ellipsis" title="{{ item.document_type.name }}">{{ item.document_type.name }}</span>
+            </td>
             <td>{% include "office/_status.html" with code=item.status label=item.get_status_display %}</td>
-            <td>{{ item.assigned_to.username|default:"—" }}</td>
-            <td>{{ item.submitted_at|date:"M j, Y, g:i a" }}</td>
+            <td class="cell-muted">{{ item.assigned_to.username|default:"—" }}</td>
+            <td class="cell-muted">{{ item.submitted_at|date:"M j, Y, g:i a" }}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="6">No requests match this filter.</td></tr>
+          <tr><td colspan="6" class="text-textmuted">No requests match this filter.</td></tr>
           {% endfor %}
         </tbody>
       </table>
