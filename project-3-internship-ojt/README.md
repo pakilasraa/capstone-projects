@@ -41,6 +41,10 @@ Open:
 | Supervisor | supervisor | Super@12345 |
 | Intern | intern | Intern@12345 |
 
+### Bulk demo data
+
+`python manage.py seed_demo` also creates 10 partner organizations, 10 supervisors (`sup.<lastname>`), 30 interns (`<firstname>.<lastname>`), placements in every status, about 900 attendance records, 700 accomplishments, evaluations, and notifications. Password for the generated accounts is `Demo@12345`. Use `--interns 0` to seed only the four accounts above.
+
 ## PostgreSQL (faculty / final demo)
 
 Docker Desktop must be running from the project root:

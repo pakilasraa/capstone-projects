@@ -82,6 +82,15 @@ Expected results after PostgreSQL is installed and migrated:
 
 `createsuperuser` creates an administrator account. The password you type is stored as a hash. It is not written in the source code.
 
+### Load demo data (for the end-to-end demonstration)
+
+```powershell
+python manage.py seed_demo            # about 120 requests across 7 document types
+python manage.py seed_demo --reset    # rebuild the seeded requests
+```
+
+Creates 2 administrators, 3 records staff, 30 students, extra catalog entries, and requests in every status with attachments, history, release records, and notifications. Password for every seeded account is `Request-pass-123` (for example `admin.demo`, `records.maria`, `juan.delacruz`).
+
 ## 3. Run the Flutter app
 
 Start the Django server first, then from `project-5-document-request/flutter_app`:
