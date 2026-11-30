@@ -9,7 +9,7 @@ cd project-3-internship-ojt\backend
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-Result: **17 tests OK** (accounts, internships, webportal).
+Result: **19 tests OK** (accounts, internships, webportal).
 
 Coverage includes login/me/register, attendance time-in/out + approve/reject hours, duplicate time-in, evaluation bounds, accomplishment attach validation, progress/missing/attendance/evaluation reports, and coordinator portal reports/org site create.
 

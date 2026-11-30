@@ -114,7 +114,7 @@ Students can create an account in the app. Records staff sign in with an account
 
 ## What was tested
 
-- `python manage.py test` — 33 tests passed on PostgreSQL. They cover registration, role limits, catalog changes, file checks, rejection, and a full release.
+- `python manage.py test` — 54 tests passed on PostgreSQL. They cover registration, role limits, catalog changes, file checks, rejection, and a full release.
 - A live request, `DR-2026-00004`, was submitted through the API, assigned to `records`, released, and then shown on the office website with the same release instruction.
 - `python manage.py makemigrations accounts` — wrote `accounts/migrations/0001_initial.py`. Django also warned that port 5432 did not accept a connection.
 - `flutter analyze` — no issues.
@@ -167,7 +167,7 @@ Allowed status values, in order: `under_verification`, `for_processing`, `ready_
 
 ## Current limit
 
-The `postgres` superuser password on this PC is `admin123`. The Django application uses a different database user. That password stays in `backend/.env`.
+The `postgres` superuser password is set on the local machine only and is not stored in this repository. The Django application uses a separate database user. Its password stays in `backend/.env`, which is git-ignored.
 
 Open the records office at http://127.0.0.1:8000/ and sign in as `office` or `records`. Students are turned away from this website and use the Flutter app instead.
 
