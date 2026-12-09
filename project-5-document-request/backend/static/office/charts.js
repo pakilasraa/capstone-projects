@@ -5,18 +5,19 @@
   }
 
   const data = JSON.parse(node.textContent);
-  const navy = "#102A4C";
-  const royal = "#3569A5";
+  const navy = "#102A43";
+  const royal = "#3B82C4";
+  const teal = "#269C91";
   // Order matches DocumentRequest.Status.choices from the API.
   const statusColors = {
-    Submitted: "#3569A5",
-    "Under Verification": "#D99A32",
-    "For Processing": "#647FC2",
-    "Ready for Release": "#193B63",
-    Released: "#23865A",
+    Submitted: "#3B82C4",
+    "Under Verification": "#D9A441",
+    "For Processing": "#269C91",
+    "Ready for Release": "#1D4E89",
+    Released: "#238B65",
     Rejected: "#D9534F",
   };
-  const fallbackPalette = ["#3569A5", "#D99A32", "#647FC2", "#193B63", "#23865A", "#D9534F"];
+  const fallbackPalette = ["#3B82C4", "#D9A441", "#269C91", "#1D4E89", "#238B65", "#D9534F"];
 
   function paletteFor(labels) {
     return (labels || []).map(function (label, index) {
@@ -89,7 +90,7 @@
       chart: {
         type: "donut",
         height: 236,
-        fontFamily: "Inter, Segoe UI, sans-serif",
+        fontFamily: "Plus Jakarta Sans, Segoe UI, sans-serif",
         animations: { enabled: false },
       },
       series: counts,
@@ -159,7 +160,7 @@
       type: "area",
       height: 260,
       toolbar: { show: false },
-      fontFamily: "Inter, Segoe UI, sans-serif",
+      fontFamily: "Plus Jakarta Sans, Segoe UI, sans-serif",
       zoom: { enabled: false },
       animations: { enabled: false },
     },
@@ -190,7 +191,7 @@
         style: { color: "#64748B", fontSize: "11px", fontWeight: 600 },
       },
     },
-    colors: [royal],
+    colors: [teal],
     stroke: {
       curve: "smooth",
       width: 3,
@@ -201,9 +202,9 @@
       gradient: {
         shadeIntensity: 1,
         type: "vertical",
-        gradientToColors: ["#3569A5"],
+        gradientToColors: [royal],
         inverseColors: false,
-        opacityFrom: 0.34,
+        opacityFrom: 0.32,
         opacityTo: 0.04,
         stops: [0, 85, 100],
       },

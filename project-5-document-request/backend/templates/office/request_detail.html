@@ -17,6 +17,7 @@
     <div class="box">
       <div class="box-header !border-b">
         <h4 class="box-title">Request information</h4>
+        <p class="box-subtitle">Student details, document type, and submission context</p>
       </div>
       <div class="box-body">
         <dl class="facts-grid">
@@ -89,9 +90,12 @@
             <li>
               <strong>{{ event.get_action_display }}</strong>
               <div class="meta">
-                {{ event.actor.username }} · {{ event.created_at|date:"M j, Y, g:i a" }}
+                <span>{{ event.actor.username }}</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span>{{ event.created_at|date:"M j, Y, g:i a" }}</span>
                 {% if event.from_status or event.to_status %}
-                  · {{ event.from_status|default:"—" }} → {{ event.to_status|default:"—" }}
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span>{{ event.from_status|default:"—" }} → {{ event.to_status|default:"—" }}</span>
                 {% endif %}
               </div>
               {% if event.notes %}<div class="notes">{{ event.notes }}</div>{% endif %}

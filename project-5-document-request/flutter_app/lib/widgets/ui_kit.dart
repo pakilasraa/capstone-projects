@@ -25,7 +25,7 @@ class GradientButton extends StatelessWidget {
         color: enabled ? null : AppColors.line,
         borderRadius: BorderRadius.circular(12),
         boxShadow: enabled
-            ? const [BoxShadow(color: Color(0x22102A4C), blurRadius: 10, offset: Offset(0, 4))]
+            ? const [BoxShadow(color: Color(0x33102A43), blurRadius: 14, offset: Offset(0, 6))]
             : null,
       ),
       child: Material(
@@ -82,9 +82,11 @@ class SectionCard extends StatelessWidget {
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.line),
-        boxShadow: const [BoxShadow(color: Color(0x080B1F36), blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A0B1F36), blurRadius: 10, offset: Offset(0, 3)),
+        ],
       ),
       child: child,
     );
@@ -158,7 +160,7 @@ class StatusFilterChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Text(
             label,
             softWrap: false,
@@ -182,23 +184,28 @@ class StatCard extends StatelessWidget {
     required this.value,
     required this.icon,
     this.emphasize = false,
+    this.accent,
   });
 
   final String label;
   final String value;
   final IconData icon;
   final bool emphasize;
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
+    final tone = accent ?? AppColors.navyMid;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       decoration: BoxDecoration(
         gradient: emphasize ? AppGradients.primary : null,
         color: emphasize ? null : AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: emphasize ? null : Border.all(color: AppColors.line),
-        boxShadow: const [BoxShadow(color: Color(0x080B1F36), blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A0B1F36), blurRadius: 10, offset: Offset(0, 3)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,23 +220,24 @@ class StatCard extends StatelessWidget {
                   style: TextStyle(
                     color: emphasize ? Colors.white70 : AppColors.muted,
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ),
               Container(
-                width: 26,
-                height: 26,
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
                   gradient: emphasize ? null : AppGradients.soft,
                   color: emphasize ? Colors.white24 : null,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(icon, size: 15, color: emphasize ? Colors.white : AppColors.navyMid),
+                child: Icon(icon, size: 15, color: emphasize ? Colors.white : tone),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -271,6 +279,7 @@ Future<bool> confirmAction(
   final result = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(title),
       content: Text(message),
       actions: [

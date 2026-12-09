@@ -292,11 +292,21 @@ class _SummaryRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: StatCard(label: 'Open', value: '$pending', icon: Icons.schedule_outlined),
+            child: StatCard(
+              label: 'Open',
+              value: '$pending',
+              icon: Icons.schedule_outlined,
+              accent: AppColors.gold,
+            ),
           ),
           SizedBox(width: gap),
           Expanded(
-            child: StatCard(label: 'Released', value: '$released', icon: Icons.check_circle_outline),
+            child: StatCard(
+              label: 'Released',
+              value: '$released',
+              icon: Icons.check_circle_outline,
+              accent: AppColors.teal,
+            ),
           ),
           SizedBox(width: gap),
           Expanded(
@@ -322,67 +332,75 @@ class _RequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            item.requestNumber,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.navy,
-                              fontSize: 14,
-                              height: 1.25,
-                              fontFeatures: [FontFeature.tabularFigures()],
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: statusColor(item.status), width: 3),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.requestNumber,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.navy,
+                                fontSize: 14,
+                                height: 1.25,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          StatusBadge(status: item.status, label: item.statusLabel),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.documentTypeName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.text,
+                          fontSize: 13,
+                          height: 1.3,
                         ),
-                        const SizedBox(width: 8),
-                        StatusBadge(status: item.status, label: item.statusLabel),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.documentTypeName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.text,
-                        fontSize: 13,
-                        height: 1.3,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      formatWhen(item.submittedAt),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12,
-                        height: 1.2,
+                      const SizedBox(height: 6),
+                      Text(
+                        formatWhen(item.submittedAt),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12,
+                          height: 1.2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, color: AppColors.muted, size: 22),
-            ],
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right, color: AppColors.muted, size: 22),
+              ],
+            ),
           ),
         ),
       ),

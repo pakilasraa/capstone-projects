@@ -5,7 +5,7 @@
         <div class="header-element">
           <div class="horizontal-logo">
             <a href="{% url 'office:dashboard' %}" class="header-logo">
-              <span class="brand-mark">RO</span>
+              <span class="brand-mark">DR</span>
             </a>
           </div>
         </div>
@@ -19,19 +19,7 @@
           </form>
         </div>
       </div>
-      <div class="header-content-right">
-        <div class="header-element header-signed-in">
-          <span class="header-signed-in__label">Signed in</span>
-          <strong class="header-signed-in__name" title="{{ request.user.get_full_name|default:request.user.username }}">
-            {% if request.user.get_full_name %}
-              {{ request.user.get_full_name }}
-            {% else %}
-              {{ request.user.username }}
-            {% endif %}
-          </strong>
-          <span class="header-signed-in__role">{{ request.user.get_role_display }}</span>
-        </div>
-      </div>
+      <div class="header-content-right"></div>
     </div>
   </nav>
 </header>

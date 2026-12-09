@@ -3,25 +3,28 @@
 {% block content %}
 <div class="page-header-breadcrumb">
   <h5 class="page-title mb-0">Requests</h5>
-  <p class="page-lede">Search by request number, username, or student number.</p>
+  <p class="page-lede">Search by request number, username, or student number. Filter by workflow status to focus your queue.</p>
 </div>
-<form class="grid grid-cols-12 gap-3 mb-4" method="get">
-  <div class="xl:col-span-6 md:col-span-6 col-span-12">
-    <input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Request number or student" aria-label="Search">
-  </div>
-  <div class="xl:col-span-4 md:col-span-4 col-span-12">
-    <select class="form-select" name="status" aria-label="Status">
-      <option value="">All statuses</option>
-      {% for code, label in statuses %}
-        <option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="xl:col-span-2 md:col-span-2 col-span-12">
-    <button class="ti-btn bg-primary text-white w-full" type="submit">Filter</button>
-  </div>
+
+<form class="filter-toolbar" method="get">
+  <input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Request number or student" aria-label="Search">
+  <select class="form-select" name="status" aria-label="Status">
+    <option value="">All statuses</option>
+    {% for code, label in statuses %}
+      <option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="ti-btn bg-primary text-white" type="submit">
+    <i class="ri-filter-3-line" aria-hidden="true"></i>
+    Apply filters
+  </button>
 </form>
+
 <div class="box">
+  <div class="box-header !border-b">
+    <h4 class="box-title">Request queue</h4>
+    <p class="box-subtitle">Click a row to open details, assign staff, or advance status</p>
+  </div>
   <div class="box-body !p-0">
     <div class="table-responsive">
       <table class="office-table">
@@ -38,7 +41,7 @@
         <tbody>
           {% for item in requests %}
           <tr class="office-row-link" onclick="window.location='{% url 'office:request_detail' item.pk %}'">
-            <td><a href="{% url 'office:request_detail' item.pk %}">{{ item.request_number }}</a></td>
+            <td><a class="req-number" href="{% url 'office:request_detail' item.pk %}">{{ item.request_number }}</a></td>
             <td>
               <div class="cell-ellipsis" title="{{ item.student.get_full_name|default:item.student.username }}">
                 {{ item.student.get_full_name|default:item.student.username }}

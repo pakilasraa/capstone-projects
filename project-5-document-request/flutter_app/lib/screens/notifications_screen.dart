@@ -220,15 +220,18 @@ class _NotificationCard extends StatelessWidget {
     final tone = notificationTone(kind: item.kind, title: item.title);
     final color = statusColor(tone);
     return Material(
-      color: unread ? AppColors.softBlue : AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
+      color: unread ? AppColors.softTeal : AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: unread ? AppColors.lightBlue : AppColors.line),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: unread ? const Color(0xFFB9E0DA) : AppColors.line),
+            boxShadow: unread
+                ? const [BoxShadow(color: Color(0x140B1F36), blurRadius: 10, offset: Offset(0, 3))]
+                : null,
           ),
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
           child: Row(
@@ -238,7 +241,7 @@ class _NotificationCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: statusSoftBackground(tone),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(notificationIconForTone(tone), color: color, size: 20),
@@ -268,7 +271,7 @@ class _NotificationCard extends StatelessWidget {
                             height: 8,
                             margin: const EdgeInsets.only(top: 5, left: 8),
                             decoration: const BoxDecoration(
-                              color: AppColors.navy,
+                              color: AppColors.teal,
                               shape: BoxShape.circle,
                             ),
                           ),

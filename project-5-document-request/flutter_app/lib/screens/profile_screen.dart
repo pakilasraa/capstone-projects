@@ -352,10 +352,10 @@ class _ProfileRow extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: AppColors.softBlue,
+              gradient: AppGradients.soft,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 18, color: AppColors.navyMid),
+            child: Icon(icon, size: 18, color: AppColors.teal),
           ),
           const SizedBox(width: 12),
           Expanded(

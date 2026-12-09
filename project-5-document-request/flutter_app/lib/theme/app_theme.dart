@@ -1,32 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Shared Project 5 palette — mirrors web `valex-navy.css` tokens.
 class AppColors {
-  static const navy = Color(0xFF102A4C);
+  static const navy = Color(0xFF102A43);
   static const navyDeep = Color(0xFF0B1F36);
-  static const navyMid = Color(0xFF193B63);
-  static const royal = Color(0xFF3569A5);
-  static const softBlue = Color(0xFFEAF2FF);
-  static const lightBlue = Color(0xFFD5E5FA);
-  static const accent = Color(0xFF477CB5);
-  static const background = Color(0xFFF5F7FA);
+  static const navyMid = Color(0xFF1D4E89);
+  static const royal = Color(0xFF1D4E89);
+  static const accent = Color(0xFF3B82C4);
+  static const softBlue = Color(0xFFE8F1FA);
+  static const lightBlue = Color(0xFFD7E6F5);
+  static const teal = Color(0xFF269C91);
+  static const softTeal = Color(0xFFE5F4F1);
+  static const gold = Color(0xFFD9A441);
+  static const softGold = Color(0xFFFFF4DD);
+  static const background = Color(0xFFF4F7FB);
   static const surface = Color(0xFFFFFFFF);
-  static const text = Color(0xFF243247);
+  static const text = Color(0xFF172B4D);
   static const muted = Color(0xFF64748B);
   static const line = Color(0xFFE2E8F0);
-  static const success = Color(0xFF15803D);
-  static const warning = Color(0xFFD97706);
-  static const error = Color(0xFFDC2626);
-  static const info = Color(0xFF2563EB);
-  static const processing = Color(0xFF4338CA);
-  static const ready = Color(0xFF0F766E);
+  static const success = Color(0xFF238B65);
+  static const warning = Color(0xFFD9A441);
+  static const error = Color(0xFFD9534F);
+  static const info = Color(0xFF3B82C4);
+  static const processing = Color(0xFF269C91);
+  static const ready = Color(0xFF1D4E89);
 }
 
 class AppGradients {
   static const primary = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [AppColors.navyDeep, AppColors.navyMid, AppColors.royal],
+    colors: [AppColors.navyDeep, AppColors.navy, AppColors.navyMid],
   );
 
   static const secondary = LinearGradient(
@@ -38,7 +43,13 @@ class AppGradients {
   static const soft = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [AppColors.softBlue, AppColors.lightBlue],
+    colors: [AppColors.softBlue, AppColors.softTeal],
+  );
+
+  static const teal = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF1F8A82), AppColors.teal],
   );
 }
 
@@ -50,13 +61,13 @@ class AppTheme {
         seedColor: AppColors.navy,
         primary: AppColors.navy,
         onPrimary: Colors.white,
-        secondary: AppColors.royal,
+        secondary: AppColors.teal,
         surface: AppColors.surface,
         error: AppColors.error,
       ),
       scaffoldBackgroundColor: AppColors.background,
     );
-    final text = GoogleFonts.interTextTheme(base.textTheme).apply(
+    final text = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(
       bodyColor: AppColors.text,
       displayColor: AppColors.navy,
     );
@@ -68,10 +79,11 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: GoogleFonts.plusJakartaSans(
           color: AppColors.navy,
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
         ),
       ),
       cardTheme: CardThemeData(
@@ -79,7 +91,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: AppColors.line),
         ),
       ),
@@ -89,7 +101,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -102,6 +114,23 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(foregroundColor: AppColors.navyMid),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.softBlue,
+        selectedColor: AppColors.navy,
+        labelStyle: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+          color: AppColors.navy,
+        ),
+        secondaryLabelStyle: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+          color: Colors.white,
+        ),
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -118,7 +147,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.royal, width: 1.4),
+          borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
         ),
       ),
       dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
@@ -129,6 +158,12 @@ class AppTheme {
         extendedPadding: const EdgeInsets.symmetric(horizontal: 18),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.navyDeep,
+        contentTextStyle: GoogleFonts.plusJakartaSans(color: Colors.white),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
     );
   }
 }
@@ -136,11 +171,11 @@ class AppTheme {
 Color statusColor(String status) {
   switch (status) {
     case 'submitted':
-      return AppColors.info;
+      return AppColors.accent;
     case 'under_verification':
-      return AppColors.warning;
+      return AppColors.gold;
     case 'for_processing':
-      return AppColors.processing;
+      return AppColors.teal;
     case 'ready_for_release':
       return AppColors.ready;
     case 'released':
@@ -153,7 +188,22 @@ Color statusColor(String status) {
 }
 
 Color statusSoftBackground(String status) {
-  return statusColor(status).withValues(alpha: 0.12);
+  switch (status) {
+    case 'submitted':
+      return AppColors.softBlue;
+    case 'under_verification':
+      return AppColors.softGold;
+    case 'for_processing':
+      return AppColors.softTeal;
+    case 'ready_for_release':
+      return const Color(0xFFE8F0F8);
+    case 'released':
+      return const Color(0xFFE8F7F1);
+    case 'rejected':
+      return const Color(0xFFFEF2F2);
+    default:
+      return statusColor(status).withValues(alpha: 0.12);
+  }
 }
 
 /// Infer a status-like tone from notification title/kind for icon styling.

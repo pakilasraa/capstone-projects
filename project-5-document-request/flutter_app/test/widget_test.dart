@@ -63,7 +63,7 @@ void main() {
     await tester.pumpWidget(DocumentRequestApp(storage: MemoryTokenStorage()));
     await tester.pump();
 
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Sign in'), findsAtLeastNWidgets(1));
     expect(find.text('Username'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Project 5 mobile shell'), findsNothing);
@@ -78,7 +78,7 @@ void main() {
 
     expect(find.text('My requests'), findsOneWidget);
     expect(find.text('You have not submitted a request yet.'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('New request'), findsAtLeastNWidgets(1));
   });
 
   testWidgets('records staff with nothing assigned see an empty state', (tester) async {
