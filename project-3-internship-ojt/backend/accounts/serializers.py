@@ -50,7 +50,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         allowed = {User.Role.INTERN, User.Role.SUPERVISOR}
         if value not in allowed:
             raise serializers.ValidationError(
-                "Public registration is limited to intern or supervisor roles."
+                "Coordinators may only create intern or supervisor accounts."
             )
         return value
 
