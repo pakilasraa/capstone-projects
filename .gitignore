@@ -32,6 +32,7 @@ db.sqlite3
 **/coverage/
 *.iml
 *.apk
+!releases/*.apk
 
 # IDE / OS
 .idea/
