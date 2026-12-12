@@ -59,25 +59,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<bool> register(Map<String, dynamic> body) async {
-    busy = true;
-    error = null;
-    notifyListeners();
-    try {
-      await auth.register(body);
-      return true;
-    } on ApiException catch (e) {
-      error = e.message;
-      return false;
-    } catch (e) {
-      error = e.toString();
-      return false;
-    } finally {
-      busy = false;
-      notifyListeners();
-    }
-  }
-
   /// Throws [ApiException] when the server rejects the update.
   Future<void> updateProfile(Map<String, dynamic> body) async {
     await auth.updateProfile(body);

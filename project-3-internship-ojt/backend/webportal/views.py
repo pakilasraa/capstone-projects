@@ -257,6 +257,79 @@ def review_accomplishment(request, pk):
 
 @login_required
 @user_passes_test(coordinator_required)
+def users(request):
+    if request.method == "POST":
+        action = request.POST.get("action", "create_user")
+        if action == "toggle_active":
+            account = get_object_or_404(User, pk=request.POST.get("user_id"))
+            if account.id == request.user.id or account.is_coordinator:
+                messages.error(request, "That account cannot be changed here.")
+            else:
+                account.is_active = not account.is_active
+                account.save(update_fields=["is_active"])
+                state = "activated" if account.is_active else "deactivated"
+                messages.success(request, f"{account.username} was {state}.")
+            return redirect("users")
+
+        role = request.POST.get("role", "").strip()
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "").strip()
+        first_name = request.POST.get("first_name", "").strip()
+        last_name = request.POST.get("last_name", "").strip()
+        email = request.POST.get("email", "").strip()
+        phone = request.POST.get("phone", "").strip()
+        student_id = request.POST.get("student_id", "").strip()
+        course = request.POST.get("course", "").strip()
+        year_level = request.POST.get("year_level", "").strip()
+
+        if role not in {User.Role.INTERN, User.Role.SUPERVISOR}:
+            messages.error(request, "Choose intern or supervisor.")
+        elif not username or not password:
+            messages.error(request, "Username and password are required.")
+        elif len(password) < 8:
+            messages.error(request, "Use a password with at least 8 characters.")
+        elif User.objects.filter(username__iexact=username).exists():
+            messages.error(request, "That username is already taken.")
+        else:
+            User.objects.create_user(
+                username=username,
+                password=password,
+                role=role,
+                first_name=first_name,
+                last_name=last_name,
+                email=email,
+                phone=phone,
+                student_id=student_id if role == User.Role.INTERN else "",
+                course=course if role == User.Role.INTERN else "",
+                year_level=year_level if role == User.Role.INTERN else "",
+            )
+            messages.success(
+                request,
+                f"{role.title()} account “{username}” was created. Share the login details securely.",
+            )
+            return redirect("users")
+
+    accounts = User.objects.filter(
+        role__in=[User.Role.INTERN, User.Role.SUPERVISOR]
+    ).order_by("role", "username")
+    role_filter = request.GET.get("role", "").strip()
+    if role_filter in {User.Role.INTERN, User.Role.SUPERVISOR}:
+        accounts = accounts.filter(role=role_filter)
+
+    return render(
+        request,
+        "webportal/users.html",
+        {
+            "accounts": accounts,
+            "role_filter": role_filter,
+            "intern_count": User.objects.filter(role=User.Role.INTERN).count(),
+            "supervisor_count": User.objects.filter(role=User.Role.SUPERVISOR).count(),
+        },
+    )
+
+
+@login_required
+@user_passes_test(coordinator_required)
 def reports(request):
     placements = Placement.objects.select_related("intern", "organization")
     rows = []

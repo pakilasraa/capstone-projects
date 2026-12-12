@@ -12,6 +12,7 @@ urlpatterns = [
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("organizations/", views.organizations, name="organizations"),
+    path("users/", views.users, name="users"),
     path("placements/", views.placements, name="placements"),
     path("placements/<int:pk>/", views.placement_detail, name="placement_detail"),
     path("attendance/", views.attendance_queue, name="attendance_queue"),

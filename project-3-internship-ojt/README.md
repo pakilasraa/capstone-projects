@@ -45,6 +45,14 @@ Open:
 
 `python manage.py seed_demo` also creates 10 partner organizations, 10 supervisors (`sup.<lastname>`), 30 interns (`<firstname>.<lastname>`), placements in every status, about 900 attendance records, 700 accomplishments, evaluations, and notifications. Password for the generated accounts is `Demo@12345`. Use `--interns 0` to seed only the four accounts above.
 
+### Supervisor team roster
+
+For the new three-team demo, run `python manage.py seed_roster` instead of `seed_demo`. On a fresh database this creates 3 supervisors, 30 interns (10 per supervisor), and their placements and sample submissions. Supervisor logins are `supervisor`, `supervisor2`, and `supervisor3` with password `Super@12345`; intern logins are `intern`, `intern02` through `intern30` with password `Intern@12345`. Re-running this command does not duplicate the roster. Neither command clears existing data; running both combines their demo records.
+
+### Account creation
+
+Coordinators and administrators create intern/supervisor accounts in the web portal's **Accounts** page, then assign them through **Placements**. The Flutter app supports sign-in with those credentials; mobile self-registration is disabled. The `/api/auth/register/` endpoint also requires a coordinator/admin login.
+
 ## PostgreSQL (faculty / final demo)
 
 Docker Desktop must be running from the project root:

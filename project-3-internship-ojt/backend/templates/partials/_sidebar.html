@@ -38,6 +38,12 @@
         </li>
         {% if user.is_coordinator %}
         <li class="slide">
+          <a class="side-menu__item {% if request.resolver_match.url_name == 'users' %}active{% endif %}" href="{% url 'users' %}">
+            <i class="side-menu__icon ri-user-add-line"></i>
+            <span class="side-menu__label">Accounts</span>
+          </a>
+        </li>
+        <li class="slide">
           <a class="side-menu__item {% if request.resolver_match.url_name == 'organizations' %}active{% endif %}" href="{% url 'organizations' %}">
             <i class="side-menu__icon ri-building-2-line"></i>
             <span class="side-menu__label">Organizations</span>

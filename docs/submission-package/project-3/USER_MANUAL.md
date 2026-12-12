@@ -2,7 +2,7 @@
 
 ## Intern (Flutter)
 
-1. Sign in as an intern.
+1. Obtain your account from the internship coordinator, then sign in as an intern. Mobile self-registration is disabled.
 2. **Attendance** — Time In (allow location), then Time Out. GPS coordinates are supportive data only.
 3. **Accomplishments** — submit daily title + narrative; optionally attach PDF/JPG/PNG/DOC.
 4. **Progress** — view validated hours, remaining hours, and progress percent.
@@ -18,6 +18,7 @@
 ## Coordinator / Administrator (Django web only)
 
 1. Sign in at the web portal (`coordinator` / `Coord@12345`).
+   Open **Accounts** to create intern/supervisor logins and activate or deactivate accounts. Share the credentials with the user, then assign their placement.
 2. **Organizations** — add partner companies and sites.
 3. **Placements** — assign intern + organization + supervisor + required hours.
 4. **Attendance / Accomplishments** queues — review submissions if needed.

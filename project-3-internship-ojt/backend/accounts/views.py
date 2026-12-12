@@ -1,18 +1,21 @@
 from django.contrib.auth import get_user_model
-from rest_framework import generics, permissions, status
+from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from .permissions import IsCoordinator
 from .serializers import RegisterSerializer, UserSerializer
 
 User = get_user_model()
 
 
 class RegisterView(generics.CreateAPIView):
+    """Coordinator-only account provisioning for interns and supervisors."""
+
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsCoordinator]
 
 
 class MeView(APIView):

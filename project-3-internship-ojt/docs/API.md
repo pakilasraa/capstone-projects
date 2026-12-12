@@ -8,7 +8,7 @@ Interactive docs: `/api/docs/`
 
 | Method | Path | Access | Description |
 |--------|------|--------|-------------|
-| POST | `/auth/register/` | Public | Register intern/supervisor |
+| POST | `/auth/register/` | Coordinator/admin | Create an intern/supervisor account |
 | POST | `/auth/login/` | Public | Obtain JWT + user payload |
 | POST | `/auth/refresh/` | Public | Refresh access token |
 | GET/PATCH | `/auth/me/` | Auth | Current profile |

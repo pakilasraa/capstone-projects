@@ -116,3 +116,39 @@ class WebPortalTests(TestCase):
         self.assertEqual(placement.position_title, "QA Intern")
         self.assertEqual(placement.status, Placement.Status.COMPLETED)
         self.assertEqual(str(placement.required_hours), "240.00")
+
+    def test_users_requires_coordinator(self):
+        self.client.login(username="internweb", password="pass12345")
+        response = self.client.get(reverse("users"))
+        self.assertIn(response.status_code, (302, 403))
+
+    def test_coordinator_can_create_intern_account(self):
+        self.client.login(username="coordweb", password="pass12345")
+        response = self.client.post(
+            reverse("users"),
+            {
+                "action": "create_user",
+                "role": "intern",
+                "username": "portalintern",
+                "password": "TempPass99",
+                "first_name": "Portal",
+                "last_name": "Intern",
+                "email": "portalintern@example.com",
+                "student_id": "S-100",
+                "course": "BSIT",
+                "year_level": "4",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        created = User.objects.get(username="portalintern")
+        self.assertEqual(created.role, User.Role.INTERN)
+        self.assertEqual(created.student_id, "S-100")
+        self.assertTrue(created.check_password("TempPass99"))
+        self.client.logout()
+        login = self.client.post(
+            reverse("api-login"),
+            {"username": "portalintern", "password": "TempPass99"},
+        )
+        self.assertEqual(login.status_code, 200)
+        self.assertIn("access", login.json())
+        self.assertEqual(login.json()["user"]["role"], User.Role.INTERN)
