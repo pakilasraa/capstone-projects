@@ -47,7 +47,10 @@ class ApiClient {
 
   Future<Map<String, String>> _headers(
       {bool auth = true, bool json = true}) async {
-    final headers = <String, String>{};
+    final headers = <String, String>{
+      // Free ngrok serves an interstitial HTML page unless this header is present.
+      'ngrok-skip-browser-warning': 'true',
+    };
     if (json) {
       headers['Content-Type'] = 'application/json';
       headers['Accept'] = 'application/json';

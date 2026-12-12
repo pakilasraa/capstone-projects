@@ -138,7 +138,8 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
               icon: Icon(Icons.schedule_outlined),
               selectedIcon: Icon(Icons.schedule_rounded),
-              label: 'Attendance',
+              // Short label so 5 destinations fit without wrapping on narrow phones.
+              label: 'Attend',
             ),
             NavigationDestination(
               icon: Icon(Icons.assignment_outlined),

@@ -25,6 +25,10 @@ Result: **13 widget tests passed**, including coordinator account guidance at 32
 
 ## Release APK
 
-Built via `.\scripts\build-apk.ps1` after aligning Android Gradle Plugin with the working Project 5 toolchain (AGP 8.11.1 / Gradle 8.14).
+Built successfully with `flutter build apk --release --no-pub --dart-define=API_BASE_URL=https://unadjustably-unwadable-nikia.ngrok-free.dev/api`.
 
-Output: `mobile/build/app/outputs/flutter-apk/app-release.apk`
+Version: **1.0.1+2**, package `com.example.ojt_monitor`, size **50,615,513 bytes**. The build includes the existing Project 3 ngrok header, trusted-origin configuration, and navigation layout adjustments. The 13 Flutter tests also passed in the merged main working tree with those adjustments.
+
+Output: `mobile/build/app/outputs/flutter-apk/app-release.apk`, copied to `releases/project-3-ojt-monitor-release.apk`. APK metadata, archive integrity, embedded API target, coordinator guidance, and the release-copy SHA-256 were checked. The APK was not installed or tested on a physical phone during this run.
+
+SHA-256: `f3915b3c85e5eb7883fee67b142e6a8711fbd6809ec3b9a7875dd3e67e07e5a4`

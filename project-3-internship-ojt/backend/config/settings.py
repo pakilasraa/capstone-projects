@@ -18,6 +18,13 @@ ALLOWED_HOSTS = [
     for h in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,10.0.2.2").split(",")
     if h.strip()
 ]
+# Needed when the portal is opened through HTTPS tunnels such as ngrok.
+CSRF_TRUSTED_ORIGINS = []
+for host in ALLOWED_HOSTS:
+    if host in {"localhost", "127.0.0.1", "10.0.2.2"} or host.startswith("."):
+        continue
+    CSRF_TRUSTED_ORIGINS.append(f"https://{host}")
+    CSRF_TRUSTED_ORIGINS.append(f"http://{host}")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

@@ -260,14 +260,15 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
         ),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        labelPadding: const EdgeInsets.only(top: 3),
+        labelPadding: const EdgeInsets.only(top: 2),
         elevation: 0,
-        height: 64,
+        height: 68,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return inter(
-            fontSize: 11,
-            height: 1.1,
+            fontSize: 10,
+            height: 1.0,
+            letterSpacing: -0.1,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected
                 ? AppColors.navText
