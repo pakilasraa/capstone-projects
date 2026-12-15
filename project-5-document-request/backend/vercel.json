@@ -1,10 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"],
-  "functions": {
-    "api/index.py": {
-      "includeFiles": "{accounts,catalog,config,docrequests,notifications,office,static,templates}/**"
-    }
-  },
-  "rewrites": [{ "source": "/:path*", "destination": "/api/index?__path=/:path*" }]
+  "regions": ["sin1"]
 }
