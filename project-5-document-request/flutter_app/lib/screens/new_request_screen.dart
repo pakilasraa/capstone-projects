@@ -216,7 +216,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           Text('Additional files (optional)', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 4),
           const Text(
-            'PDF, Word, JPEG, or PNG. 5 MB maximum per file.',
+            'PDF, Word, JPEG, or PNG. 4 MB maximum per file.',
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
           const SizedBox(height: 8),

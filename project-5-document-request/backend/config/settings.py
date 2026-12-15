@@ -163,8 +163,25 @@ WHITENOISE_USE_FINDERS = True
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Supporting-document uploads are rejected above this size.
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+# Uploaded files go to a private Vercel Blob store when the project has one
+# (BLOB_READ_WRITE_TOKEN is set). Otherwise they stay in MEDIA_ROOT.
+USE_BLOB_STORAGE = bool(_env("BLOB_READ_WRITE_TOKEN"))
+STORAGES = {
+    "default": {
+        "BACKEND": (
+            "config.blob_storage.VercelBlobStorage"
+            if USE_BLOB_STORAGE
+            else "django.core.files.storage.FileSystemStorage"
+        ),
+    },
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+# Signed file links in API responses and office pages expire after this.
+MEDIA_LINK_MAX_AGE = 60 * 60
+
+# Supporting-document uploads are rejected above this size. Vercel Functions
+# accept request bodies up to 4.5 MB, so the limit stays at 4 MB.
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_BYTES
 FILE_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_BYTES
 

@@ -22,7 +22,7 @@ Future<({List<int> bytes, String name})?> pickSupportingFile() async {
   }
   final bytes = await file.readAsBytes();
   if (bytes.length > maxUploadBytes) {
-    throw ApiException('The file must be 5 MB or smaller.');
+    throw ApiException('The file must be 4 MB or smaller.');
   }
   return (bytes: bytes, name: name);
 }

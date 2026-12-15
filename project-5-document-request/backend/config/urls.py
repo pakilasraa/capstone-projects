@@ -34,5 +34,11 @@ urlpatterns = [
     ),
 ]
 
-if settings.DEBUG:
+if settings.USE_BLOB_STORAGE:
+    from config.media_views import serve_media
+
+    urlpatterns += [
+        path(f"{settings.MEDIA_URL.strip('/')}/<path:name>", serve_media, name="media"),
+    ]
+elif settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

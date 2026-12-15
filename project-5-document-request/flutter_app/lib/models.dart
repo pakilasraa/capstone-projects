@@ -1,6 +1,6 @@
 /// People and records returned by the document-request API.
 const allowedAttachmentExtensions = {'pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'};
-const maxUploadBytes = 5 * 1024 * 1024;
+const maxUploadBytes = 4 * 1024 * 1024;
 
 class StudentProfile {
   const StudentProfile({
