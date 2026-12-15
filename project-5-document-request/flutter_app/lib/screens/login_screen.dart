@@ -45,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     final uri = Uri.tryParse(normalizeBaseUrl(text));
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      return 'Enter a valid server address, for example http://127.0.0.1:8000.';
+      return 'Enter a valid server address, for example $productionBaseUrl.';
     }
     return null;
   }
@@ -255,7 +255,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Chrome: http://127.0.0.1:8000\n'
+                          'Online server: $productionBaseUrl\n'
+                          'Local server in Chrome: http://127.0.0.1:8000\n'
                           'Android emulator: http://10.0.2.2:8000\n'
                           'Phone on Wi-Fi: http://YOUR_PC_IP:8000',
                           style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.4),

@@ -1,8 +1,8 @@
 # Build a release APK for Project 5.
-# Usage: .\scripts\build-apk.ps1 [-ApiBaseUrl "http://10.0.2.2:8000"]
+# Usage: .\scripts\build-apk.ps1 [-ApiBaseUrl "https://project-5-document-request.vercel.app"]
 
 param(
-    [string]$ApiBaseUrl = "http://10.0.2.2:8000"
+    [string]$ApiBaseUrl = "https://project-5-document-request.vercel.app"
 )
 
 $ErrorActionPreference = "Stop"

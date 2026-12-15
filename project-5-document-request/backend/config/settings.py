@@ -7,6 +7,7 @@ to `.env` in this backend folder before running the project.
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -34,6 +35,22 @@ ALLOWED_HOSTS = [
     for host in _env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,10.0.2.2").split(",")
     if host.strip()
 ]
+# Vercel sets VERCEL_URL (deployment host) and VERCEL_PROJECT_PRODUCTION_URL.
+for _name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _host = _env(_name)
+    if _host:
+        ALLOWED_HOSTS.append(_host)
+CSRF_TRUSTED_ORIGINS = [
+    f"https://{host}" for host in ALLOWED_HOSTS if host.endswith(".vercel.app")
+] + [
+    origin.strip()
+    for origin in _env("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+if _env("VERCEL"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -56,6 +73,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -85,20 +103,41 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # PostgreSQL is required. Do not switch this project to SQLite.
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": _env("POSTGRES_DB", "docrequest_db"),
-        "USER": _env("POSTGRES_USER", "docrequest_user"),
-        "PASSWORD": _env("POSTGRES_PASSWORD", required=True),
-        "HOST": _env("POSTGRES_HOST", "localhost"),
-        "PORT": _env("POSTGRES_PORT", "5432"),
-        "OPTIONS": {
-            # Fail quickly when PostgreSQL is not running, instead of hanging.
-            "connect_timeout": 5,
-        },
+# On Vercel, the Neon integration provides DATABASE_URL; locally, POSTGRES_* is used.
+_DATABASE_URL = _env("DATABASE_URL")
+if _DATABASE_URL:
+    _db_url = urlparse(_DATABASE_URL)
+    _db_query = parse_qs(_db_url.query)
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _db_url.path.lstrip("/"),
+            "USER": unquote(_db_url.username or ""),
+            "PASSWORD": unquote(_db_url.password or ""),
+            "HOST": _db_url.hostname,
+            "PORT": str(_db_url.port or 5432),
+            "CONN_MAX_AGE": 0,
+            "OPTIONS": {
+                "connect_timeout": 5,
+                "sslmode": _db_query.get("sslmode", ["require"])[0],
+            },
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _env("POSTGRES_DB", "docrequest_db"),
+            "USER": _env("POSTGRES_USER", "docrequest_user"),
+            "PASSWORD": _env("POSTGRES_PASSWORD", required=True),
+            "HOST": _env("POSTGRES_HOST", "localhost"),
+            "PORT": _env("POSTGRES_PORT", "5432"),
+            "OPTIONS": {
+                # Fail quickly when PostgreSQL is not running, instead of hanging.
+                "connect_timeout": 5,
+            },
+        }
+    }
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -118,6 +157,9 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# Serve static files from the app and static/ folders directly, with no
+# collectstatic step (Vercel's Python build does not run one).
+WHITENOISE_USE_FINDERS = True
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

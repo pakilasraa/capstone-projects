@@ -7,15 +7,21 @@ import 'api/api_client.dart';
 import 'models.dart';
 import 'storage/token_storage.dart';
 
+/// The deployed Django server on Vercel.
+const productionBaseUrl = 'https://project-5-document-request.vercel.app';
+
 /// Where the app looks for Django before the person changes the address.
 ///
-/// An Android emulator reaches this computer through 10.0.2.2.
-/// Chrome on this computer, and a Windows build, use 127.0.0.1.
+/// Defaults to the deployed server. Pass --dart-define=API_BASE_URL=... to
+/// point a build somewhere else, for example http://10.0.2.2:8000 for a
+/// local server from an Android emulator.
+const _apiBaseUrlOverride = String.fromEnvironment('API_BASE_URL');
+
 String get defaultBaseUrl {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-    return 'http://127.0.0.1:8000';
+  if (_apiBaseUrlOverride.isNotEmpty) {
+    return _apiBaseUrlOverride;
   }
-  return 'http://10.0.2.2:8000';
+  return productionBaseUrl;
 }
 
 String normalizeBaseUrl(String value) {
