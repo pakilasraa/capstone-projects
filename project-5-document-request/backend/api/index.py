@@ -12,7 +12,7 @@ from urllib.parse import parse_qsl, unquote, urlencode
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
-from config.wsgi import application  # noqa: E402
+from config.wsgi import application as django_application  # noqa: E402
 
 
 def app(environ, start_response):
@@ -24,4 +24,8 @@ def app(environ, start_response):
         environ["QUERY_STRING"] = urlencode(
             [(key, value) for key, value in pairs if key != "__path"]
         )
-    return application(environ, start_response)
+    return django_application(environ, start_response)
+
+
+# Vercel's Django preset loads `application`; plain Python loads `app`.
+application = app
