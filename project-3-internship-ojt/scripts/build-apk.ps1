@@ -1,8 +1,9 @@
 # Build a release APK for Project 3.
 # Usage: .\scripts\build-apk.ps1 [-ApiBaseUrl "http://10.0.2.2:8000/api"]
+# Builds against the Vercel server unless -ApiBaseUrl is given.
 
 param(
-    [string]$ApiBaseUrl = "http://10.0.2.2:8000/api"
+    [string]$ApiBaseUrl = "https://project-3-internship-ojt.vercel.app/api"
 )
 
 $ErrorActionPreference = "Stop"

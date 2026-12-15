@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import serializers
@@ -154,7 +155,7 @@ class AttendanceReviewSerializer(serializers.Serializer):
 
 
 ALLOWED_ATTACHMENT_EXTENSIONS = {"pdf", "jpg", "jpeg", "png", "doc", "docx"}
-MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+MAX_ATTACHMENT_BYTES = settings.MAX_UPLOAD_BYTES
 
 
 class AccomplishmentSerializer(serializers.ModelSerializer):
@@ -197,7 +198,7 @@ class AccomplishmentSerializer(serializers.ModelSerializer):
             )
         size = getattr(value, "size", None)
         if size is not None and size > MAX_ATTACHMENT_BYTES:
-            raise serializers.ValidationError("Attachment must be 5 MB or smaller.")
+            raise serializers.ValidationError("Attachment must be 4 MB or smaller.")
         return value
 
 

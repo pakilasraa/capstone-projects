@@ -6,4 +6,6 @@ django-filter==26.2
 drf-spectacular==0.30.0
 Pillow==13.0.0
 psycopg2-binary==2.9.13
+whitenoise==6.12.0
+vercel-blob==0.6.4
 python-dotenv==1.2.4

@@ -1,0 +1,14 @@
+# Vercel only needs the Django backends. The Vercel projects set their Root
+# Directory to project-3-internship-ojt/backend and project-5-document-request/backend.
+/*
+!/project-3-internship-ojt
+/project-3-internship-ojt/*
+!/project-3-internship-ojt/backend
+!/project-5-document-request
+/project-5-document-request/*
+!/project-5-document-request/backend
+**/.env*
+**/__pycache__
+**/media
+**/staticfiles
+**/db.sqlite3

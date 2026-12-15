@@ -1,7 +1,9 @@
-import 'package:flutter/foundation.dart';
-
 class AppConfig {
-  /// Override with `--dart-define=API_BASE_URL=...`
+  /// The deployed backend on Vercel.
+  static const String defaultApiBaseUrl =
+      'https://project-3-internship-ojt.vercel.app/api';
+
+  /// Override with `--dart-define=API_BASE_URL=...` to use a local server:
   /// - Chrome / desktop: http://127.0.0.1:8000/api
   /// - Android emulator: http://10.0.2.2:8000/api
   /// - Physical phone: http://<PC-LAN-IP>:8000/api
@@ -10,9 +12,6 @@ class AppConfig {
     defaultValue: '',
   );
 
-  static String get resolvedApiBaseUrl {
-    if (apiBaseUrl.isNotEmpty) return apiBaseUrl;
-    if (kIsWeb) return 'http://127.0.0.1:8000/api';
-    return 'http://10.0.2.2:8000/api';
-  }
+  static String get resolvedApiBaseUrl =>
+      apiBaseUrl.isNotEmpty ? apiBaseUrl : defaultApiBaseUrl;
 }
