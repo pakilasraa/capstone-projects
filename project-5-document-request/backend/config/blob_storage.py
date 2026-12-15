@@ -57,14 +57,17 @@ class VercelBlobStorage(Storage):
         content_type = getattr(content, "content_type", None) or getattr(
             getattr(content, "file", None), "content_type", None
         )
-        blob.put_blob(
+        # A random suffix means a name is never reused. Blob can keep
+        # answering "not found" for a while after a name is deleted, so
+        # reusing one would break the new file's link.
+        result = blob.put_blob(
             name,
             data,
             access=self.access,
             content_type=content_type,
-            allow_overwrite=False,
+            add_random_suffix=True,
         )
-        return name
+        return result.pathname
 
     def exists(self, name):
         try:

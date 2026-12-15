@@ -17,15 +17,16 @@ class VercelBlobStorageTests(SimpleTestCase):
     def test_save_uploads_private_blob_and_returns_name(self):
         storage = VercelBlobStorage()
         upload = SimpleUploadedFile("proof.pdf", b"%PDF-1.4 data", content_type="application/pdf")
-        with mock.patch.object(blob_storage.blob, "put_blob") as put_blob:
+        stored = SimpleNamespace(pathname="request_attachments/2026/12/proof-Ab12Cd.pdf")
+        with mock.patch.object(blob_storage.blob, "put_blob", return_value=stored) as put_blob:
             name = storage._save("request_attachments/2026/12/proof.pdf", upload)
-        self.assertEqual(name, "request_attachments/2026/12/proof.pdf")
+        self.assertEqual(name, "request_attachments/2026/12/proof-Ab12Cd.pdf")
         put_blob.assert_called_once_with(
             "request_attachments/2026/12/proof.pdf",
             b"%PDF-1.4 data",
             access="private",
             content_type="application/pdf",
-            allow_overwrite=False,
+            add_random_suffix=True,
         )
 
     def test_exists_is_false_when_blob_is_missing(self):
