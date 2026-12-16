@@ -1879,20 +1879,6 @@ textarea.form-control {
   .header-signed-in__role {
     display: none;
   }
-
-  .auth-split {
-    grid-template-columns: 1fr;
-  }
-
-  .auth-split__brand {
-    min-height: 220px;
-    padding: 2rem 1.5rem;
-    border-radius: 0 0 24px 24px;
-  }
-
-  .auth-split__panel {
-    padding: 1.5rem 1.15rem 2.5rem;
-  }
 }
 
 /* —— Premium login —— */
@@ -2051,6 +2037,93 @@ textarea.form-control {
   background: var(--office-gradient-primary) !important;
   border: 0 !important;
   box-shadow: 0 10px 24px rgba(16, 42, 67, 0.22);
+}
+
+/* —— Mobile app download (login brand panel) —— */
+.auth-app {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 24rem;
+}
+
+.auth-app__note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.auth-app__link {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.auth-app__link:hover,
+.auth-app__link:focus-visible {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 244, 221, 0.6);
+  color: #ffffff;
+}
+
+.auth-app__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff4dd;
+  color: var(--office-navy);
+  font-size: 1.25rem;
+}
+
+.auth-app__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.auth-app__text strong {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.auth-app__text small {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.auth-app__arrow {
+  font-size: 1.15rem;
+  color: #fff4dd;
+}
+
+/* Stack the login panels on phones. This sits after the base .auth-split
+   rules so it wins the cascade. */
+@media (max-width: 767.98px) {
+  .auth-split {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-split__brand {
+    min-height: 220px;
+    padding: 2rem 1.5rem;
+    border-radius: 0 0 24px 24px;
+  }
+
+  .auth-split__panel {
+    padding: 1.5rem 1.15rem 2.5rem;
+  }
 }
 
 /* —— Filter toolbar —— */

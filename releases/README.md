@@ -5,11 +5,13 @@ Installable Android release builds for faculty demonstration.
 | File | Project | Default API target used at build time |
 | --- | --- | --- |
 | `project-3-ojt-monitor-release.apk` | Internship / OJT Monitor 1.0.1+2 | `https://project-3-internship-ojt.vercel.app/api` (live Vercel server; no laptop needed) |
-| `project-5-document-request-release.apk` | Document Request | `http://10.0.2.2:8000` (Android emulator) |
+| `project-5-document-request-release.apk` | Document Request | `https://project-5-document-request.vercel.app` (live Vercel server; no laptop needed) |
 
 ## Rebuild
 
-Project 3 builds against the Vercel server by default: `.\scripts\build-apk.ps1`.
+Both projects build against their Vercel server by default: run `.\scripts\build-apk.ps1` in each project folder.
+
+The sign-in page of each website links to its APK here, so keep these file names.
 
 ## Rebuild for a local backend (physical phone or ngrok)
 

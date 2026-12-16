@@ -1322,6 +1322,62 @@ table.data-table .row-actions {
   line-height: 1.45;
 }
 
+/* Mobile app download, under the sign-in card */
+.app-download {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.85rem 1rem;
+  background: var(--ojt-card);
+  border: 1px solid var(--ojt-border);
+  border-radius: var(--ojt-radius);
+  box-shadow: var(--ojt-shadow);
+  color: var(--ojt-text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.app-download:hover,
+.app-download:focus-visible {
+  border-color: var(--ojt-rose);
+  color: var(--ojt-text);
+  transform: translateY(-1px);
+}
+
+.app-download__icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--ojt-blush);
+  color: var(--ojt-rose-deep);
+  font-size: 1.35rem;
+}
+
+.app-download__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.app-download__text strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.app-download__text small {
+  color: var(--ojt-muted);
+  font-size: 0.75rem;
+}
+
+.app-download__arrow {
+  color: var(--ojt-rose-deep);
+  font-size: 1.15rem;
+}
+
 .gap-flag {
   display: inline-flex;
   align-items: center;
