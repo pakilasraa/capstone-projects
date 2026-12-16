@@ -18,8 +18,8 @@ const productionBaseUrl = 'https://project-5-document-request.vercel.app';
 const _apiBaseUrlOverride = String.fromEnvironment('API_BASE_URL');
 
 String get defaultBaseUrl {
-  if (_apiBaseUrlOverride.isNotEmpty) {
-    return _apiBaseUrlOverride;
+  if (_apiBaseUrlOverride.trim().isNotEmpty) {
+    return normalizeBaseUrl(_apiBaseUrlOverride);
   }
   return productionBaseUrl;
 }
@@ -36,6 +36,40 @@ String normalizeBaseUrl(String value) {
     text = text.substring(0, text.length - 1);
   }
   return text;
+}
+
+String resolveRestoredBaseUrl({
+  required String? savedBaseUrl,
+  String? configuredBaseUrl,
+}) {
+  final configured = configuredBaseUrl ?? _apiBaseUrlOverride;
+  final saved = savedBaseUrl?.trim() ?? '';
+  if (saved.isEmpty) {
+    return configured.trim().isNotEmpty
+        ? normalizeBaseUrl(configured)
+        : productionBaseUrl;
+  }
+
+  final normalizedSaved = normalizeBaseUrl(saved);
+  if (!_isLegacyNgrokUrl(normalizedSaved)) {
+    return normalizedSaved;
+  }
+
+  // Migrate only known ngrok tunnel hosts. Explicit build configuration wins;
+  // otherwise use Vercel. The stored token and user are independent of the URL.
+  return configured.trim().isNotEmpty
+      ? normalizeBaseUrl(configured)
+      : productionBaseUrl;
+}
+
+bool _isLegacyNgrokUrl(String value) {
+  final host = Uri.tryParse(value)?.host.toLowerCase() ?? '';
+  return const [
+    '.ngrok.io',
+    '.ngrok-free.app',
+    '.ngrok.app',
+    '.ngrok.dev',
+  ].any(host.endsWith);
 }
 
 /// Signed-in user and the API address, kept on the phone between launches.
@@ -55,7 +89,11 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> restore() async {
-    baseUrl = normalizeBaseUrl(await storage.read('base_url') ?? defaultBaseUrl);
+    final savedBaseUrl = await storage.read('base_url');
+    baseUrl = resolveRestoredBaseUrl(savedBaseUrl: savedBaseUrl);
+    if (savedBaseUrl != baseUrl) {
+      await storage.write('base_url', baseUrl);
+    }
     token = await storage.read('token');
     final rawUser = await storage.read('user');
     if (token != null && token!.isNotEmpty && rawUser != null) {

@@ -10,7 +10,13 @@ from rest_framework.test import APITestCase
 from accounts.models import User
 from catalog.models import DocumentRequirement, DocumentType
 from docrequests.models import DocumentRequest, RequestAttachment, validate_attachment
-from docrequests.workflow import assign_staff, change_status, record_release, submit_request
+from docrequests.workflow import (
+    _assert_requirements_complete,
+    assign_staff,
+    change_status,
+    record_release,
+    submit_request,
+)
 
 PASSWORD = "Request-pass-123"
 
@@ -202,6 +208,50 @@ class RequestWorkflowTests(TestCase):
         request.refresh_from_db()
         self.assertEqual(request.status, DocumentRequest.Status.FOR_PROCESSING)
 
+    def test_linked_uploads_must_cover_each_mandatory_requirement(self):
+        school_id = DocumentRequirement.objects.create(
+            document_type=self.document_type,
+            description="Valid school ID",
+            is_mandatory=True,
+            sort_order=1,
+        )
+        registration = DocumentRequirement.objects.create(
+            document_type=self.document_type,
+            description="Registration form",
+            is_mandatory=True,
+            sort_order=2,
+        )
+        request = self._submitted_request()
+        media = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=media):
+                RequestAttachment.objects.create(
+                    request=request,
+                    requirement=school_id,
+                    file=SimpleUploadedFile("school-id.pdf", b"%PDF-1.4"),
+                    original_name="school-id.pdf",
+                    uploaded_by=self.student,
+                )
+                RequestAttachment.objects.create(
+                    request=request,
+                    file=SimpleUploadedFile("extra.pdf", b"%PDF-1.4"),
+                    original_name="extra.pdf",
+                    uploaded_by=self.student,
+                )
+                with self.assertRaisesRegex(ValidationError, "Registration form"):
+                    _assert_requirements_complete(request)
+
+                RequestAttachment.objects.create(
+                    request=request,
+                    requirement=registration,
+                    file=SimpleUploadedFile("registration.pdf", b"%PDF-1.4"),
+                    original_name="registration.pdf",
+                    uploaded_by=self.student,
+                )
+                _assert_requirements_complete(request)
+        finally:
+            shutil.rmtree(media, ignore_errors=True)
+
     def _submitted_request(self):
         return submit_request(
             student=self.student,
@@ -271,6 +321,39 @@ class RequestApiTests(APITestCase):
         detail = self.client.get(f"/api/requests/{created.data['id']}/")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(len(detail.data["attachments"]), 1)
+
+    def test_requirement_upload_is_linked_and_retry_replaces_that_requirement(self):
+        requirement = DocumentRequirement.objects.create(
+            document_type=self.document_type,
+            description="Valid school ID",
+            is_mandatory=True,
+        )
+        request_id = self._submit(self.student)
+        self.client.force_authenticate(self.student)
+
+        first = self.client.post(
+            f"/api/requests/{request_id}/attachments/",
+            {
+                "file": SimpleUploadedFile("school-id.pdf", b"%PDF-1.4"),
+                "requirement": str(requirement.id),
+            },
+            format="multipart",
+        )
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(first.data["requirement_id"], requirement.id)
+
+        retry = self.client.post(
+            f"/api/requests/{request_id}/attachments/",
+            {
+                "file": SimpleUploadedFile("school-id-retry.pdf", b"%PDF-1.5"),
+                "requirement": str(requirement.id),
+            },
+            format="multipart",
+        )
+        self.assertEqual(retry.status_code, 201, retry.data)
+        self.assertEqual(retry.data["id"], first.data["id"])
+        self.assertEqual(RequestAttachment.objects.filter(request_id=request_id).count(), 1)
+        self.assertEqual(retry.data["requirement_id"], requirement.id)
 
     def test_rejected_file_is_not_stored(self):
         self.client.force_authenticate(self.student)

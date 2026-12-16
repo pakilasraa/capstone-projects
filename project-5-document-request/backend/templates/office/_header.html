@@ -10,9 +10,9 @@
           </div>
         </div>
         <div class="header-element !items-center">
-          <a aria-label="Toggle sidebar" class="sidemenu-toggle animated-arrow header-link hor-toggle horizontal-navtoggle inline-flex items-center" href="javascript:void(0);">
-            <i class="header-icon fe fe-align-left"></i>
-          </a>
+          <button type="button" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false" class="sidemenu-toggle animated-arrow header-link hor-toggle horizontal-navtoggle inline-flex items-center">
+            <i class="header-icon fe fe-align-left" aria-hidden="true"></i>
+          </button>
           <form class="main-header-center hidden lg:block" method="get" action="{% url 'office:requests' %}">
             <input class="form-control" name="q" type="search" placeholder="Search requests" aria-label="Search requests" value="{{ request.GET.q|default:'' }}">
             <button class="btn" type="submit" aria-label="Search"><i class="fa fa-search"></i></button>
