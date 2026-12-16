@@ -198,7 +198,10 @@ class StaffCreateForm(BootstrapForm):
         if password and confirm and password != confirm:
             self.add_error("password_confirm", "Passwords do not match.")
         if password:
-            validate_password(password)
+            try:
+                validate_password(password)
+            except ValidationError as error:
+                self.add_error("password", error)
         role = cleaned.get("role")
         if role == User.Role.STUDENT:
             for field in ("student_number", "program", "year_level", "contact_number"):
@@ -316,7 +319,10 @@ class StaffEditForm(BootstrapForm):
             if password != confirm:
                 self.add_error("password_confirm", "Passwords do not match.")
             elif password:
-                validate_password(password, self.instance_user)
+                try:
+                    validate_password(password, self.instance_user)
+                except ValidationError as error:
+                    self.add_error("password", error)
         return cleaned
 
     def save(self):

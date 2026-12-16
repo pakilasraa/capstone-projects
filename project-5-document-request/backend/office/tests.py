@@ -146,6 +146,30 @@ class OfficeWebsiteTests(TestCase):
         self.assertTrue(created.is_student)
         self.assertEqual(created.student_profile.student_number, "2026-99999")
 
+    def test_rejected_student_password_is_shown_on_the_password_field(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("office:people"),
+            {
+                "action": "create",
+                "first_name": "Pat",
+                "last_name": "Lee",
+                "username": "pat.lee",
+                "password": "20269999",
+                "password_confirm": "20269999",
+                "role": User.Role.STUDENT,
+                "is_active": "on",
+                "student_number": "2026-99999",
+                "program": "BSIT",
+                "year_level": "3",
+                "contact_number": "09171234567",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username="pat.lee").exists())
+        self.assertIn("password", response.context["create_form"].errors)
+        self.assertContains(response, "This password is entirely numeric.")
+
     def test_administrator_cannot_deactivate_last_admin(self):
         self.client.force_login(self.admin)
         response = self.client.post(
