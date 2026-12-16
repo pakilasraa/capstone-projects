@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'valex/css/style.css' %}">
   <link rel="stylesheet" href="{% static 'valex/libs/simplebar/simplebar.min.css' %}">
-  <link rel="stylesheet" href="{% static 'office/valex-navy.css' %}?v=responsive-20261216">
+  <link rel="stylesheet" href="{% static 'office/valex-navy.css' %}?v=card-spacing-1">
   <script src="{% static 'valex/js/main.js' %}"></script>
   <style>
     body, .app-sidebar, .app-header, .main-content, button, input, select, textarea {
@@ -44,51 +44,7 @@
     (function () {
       var html = document.documentElement;
       var toggle = document.querySelector(".sidemenu-toggle");
-      var sidebar = document.getElementById("sidebar");
-      if (!toggle || !sidebar) return;
-      var wasMobileExpanded = false;
-
-      function syncNavigationState() {
-        var mobile = window.matchMedia("(max-width: 991.98px)").matches;
-        var state = html.getAttribute("data-toggled");
-        var expanded = mobile ? state === "open" : state !== "icon-overlay-close";
-        toggle.setAttribute("aria-expanded", String(expanded));
-        toggle.setAttribute("aria-label", expanded ? "Close navigation menu" : "Open navigation menu");
-        sidebar.setAttribute("aria-hidden", String(mobile && !expanded));
-        sidebar.inert = mobile && !expanded;
-        document.body.classList.toggle("nav-open", mobile && expanded);
-        if (mobile && expanded && !wasMobileExpanded) {
-          var firstLink = sidebar.querySelector(".side-menu__item");
-          if (firstLink) firstLink.focus();
-        }
-        wasMobileExpanded = mobile && expanded;
-      }
-
-      function closeMobileNavigation() {
-        if (!window.matchMedia("(max-width: 991.98px)").matches) return;
-        html.setAttribute("data-toggled", "close");
-        var overlay = document.getElementById("responsive-overlay");
-        if (overlay) overlay.classList.remove("active");
-        syncNavigationState();
-      }
-
-      new MutationObserver(syncNavigationState).observe(html, {
-        attributes: true,
-        attributeFilter: ["data-toggled"]
-      });
-      window.addEventListener("resize", syncNavigationState, { passive: true });
-      document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && html.getAttribute("data-toggled") === "open") {
-          closeMobileNavigation();
-          toggle.focus();
-        }
-      });
-      sidebar.querySelectorAll(".side-menu__item").forEach(function (link) {
-        link.addEventListener("click", closeMobileNavigation);
-      });
-      syncNavigationState();
-
-      if (window.innerWidth < 992) return;
+      if (window.innerWidth < 992 || !toggle) return;
       if (sessionStorage.getItem("officeSidebar") === "collapsed") {
         html.setAttribute("data-toggled", "icon-overlay-close");
       } else {
